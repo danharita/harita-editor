@@ -427,6 +427,13 @@
         // (it keeps selecting it in the background); back on "עצבו בשבילי"
         const io = this.imageOption();
         if (io) hide(rowOf(io.el));
+        // a paid extra side ("…בצד השני…"): the editor ticks it by itself when
+        // that side is designed, so its row goes too (back on "עצבו בשבילי")
+        for (const s of surfaces) {
+          if (!s.gate || !s.gate.nameIncludes) continue;
+          const o = this.sideOptionEl(s.gate.nameIncludes);
+          if (o) hide(rowOf(o.el));
+        }
       },
       exit() {
         while (hidden.length) { const h = hidden.pop(); h.el.style.display = h.display; }
