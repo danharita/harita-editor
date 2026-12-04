@@ -1583,6 +1583,21 @@
 
     // What the customer already typed in the regular fields becomes the
     // starting text, in the font chosen there. Ticked symbols come along too.
+    // A surface with several engraving zones: every zone that has nothing in it
+    // starts with its own empty text box ("tap here to add text"), within the
+    // surface's text-box limit. Also applied to a saved draft.
+    function fillZones() {
+      for (const s of SURFACES) {
+        if (!s.zonesMm || s.zonesMm.length < 2) continue;
+        const objs = state.surfaces[s.key].objects;
+        s.zonesMm.forEach(z => {
+          if (objs.filter(o => o.type === 'text').length >= s.limits.textBoxes) return;
+          const used = objs.some(o => o.cx >= z.x - 0.5 && o.cx <= z.x + z.w + 0.5 && o.cy >= z.y - 0.5 && o.cy <= z.y + z.h + 0.5);
+          if (!used) objs.push(newText(s, '', lastFont || DEFAULT_FONT, { cx: z.x + z.w / 2, cy: z.y + z.h / 2 }));
+        });
+      }
+    }
+
     function initialDesign() {
       const pageFont = FONTS.find(f => f.label === bridge.selectedFontLabel());
       const font = pageFont ? pageFont.id : DEFAULT_FONT;
@@ -1937,6 +1952,7 @@
       } else {
         state.surfaces = initialDesign();
       }
+      fillZones();
       // customer images of a draft come back from the browser's copy; one that
       // can't be restored is dropped (the customer can upload it again)
       for (const s of SURFACES) {
