@@ -661,7 +661,10 @@
       const sc = Math.min(1, max / Math.max(w, h));
       const c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(w * sc)); c.height = Math.max(1, Math.round(h * sc));
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const g = c.getContext('2d');
+      // transparent parts become white (= not engraved), also in the JPEG copies
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
       return c;
     }
     const canvasBlob = (c, type, q) => new Promise(res => c.toBlob(res, type, q));
