@@ -6,12 +6,14 @@
  *    בזמן הפיילוט זה קורה רק במצב בדיקה: פותחים את דף המוצר עם #dhtest
  *    בסוף הכתובת (ו-#dhtest-off מבטל).
  * 3. קוד העורך עצמו נטען רק בלחיצה על "רוצה לעצב לבד".
+ * 4. מוצר בלי תמונת רקע בגלריה: אם הוא כויל מחלקים בלוח הצוות, התמונות
+ *    נמשכות מהשרת שלנו (ראו startHosted) ואין צורך להעלות אותן לאתר.
  */
 (function () {
   'use strict';
   var BASE = 'https://danharita.github.io/harita-editor/';
   var API_BASE = 'https://dan-harita-api.onrender.com';  // שרת הקונפיג/עיצובים
-  var VER = '202610192117';           // גרסת הטוען (לבדיקה בקונסול: DHEditorLoader)
+  var VER = '202612041221';           // גרסת הטוען (לבדיקה בקונסול: DHEditorLoader)
   var LIVE = false;              // true = מוצג לכל הלקוחות (בכל המוצרים)
   // מוצרים שהעורך חי עליהם לכל הלקוחות בלי #dhtest (לפי PicID). שאר המוצרים
   // נשארים בפיילוט ומופיעים רק עם #dhtest. להוסיף מוצר = להוסיף את המזהה כאן.
@@ -134,7 +136,7 @@
   // immediately; otherwise a product that has a saved calibration config on
   // the server is treated as live too (so calibrating in the tool is enough).
   function start(bgs) {
-    if (!bgs.length) return;
+    if (!bgs.length) { startHosted(); return; }
     var test = testMode();
     if (productLive() || test) { build(bgs, test); return; }
     var id = productId();
@@ -145,6 +147,53 @@
         .then(function (j) { if (j && j.ok) build(bgs, false); })
         .catch(function () {});
     } catch (e) { /* ignore */ }
+  }
+
+  // ---- photos kept on our server ----
+  // A product calibrated from parts on the staff board needs no background
+  // image in the shop gallery: the server lists such products ("hosted") and
+  // gives each surface's photo address with the product's config.
+  var HOSTED_KEY = 'dh-editor-hosted';
+  function hostedIds(fresh, done) {
+    if (!fresh) {
+      try {
+        var c = JSON.parse(sessionStorage.getItem(HOSTED_KEY) || 'null');
+        if (c && c.ids && Date.now() - c.t < 10 * 60e3) return done(c.ids);
+      } catch (e) { /* no cache */ }
+    }
+    try {
+      fetch(API_BASE + '/api/products')
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          var ids = [];
+          var list = (j && j.products) || [];
+          for (var i = 0; i < list.length; i++) if (list[i].hosted) ids.push(String(list[i].productId));
+          try { sessionStorage.setItem(HOSTED_KEY, JSON.stringify({ t: Date.now(), ids: ids })); } catch (e) { /* private mode */ }
+          done(ids);
+        })
+        .catch(function () { done([]); });
+    } catch (e) { done([]); }
+  }
+  function startHosted() {
+    var id = productId();
+    if (!id) return;
+    var test = testMode();
+    hostedIds(test, function (ids) {
+      if (ids.indexOf(id) === -1) return;
+      fetch(API_BASE + '/api/products/' + encodeURIComponent(id))
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          var sf = (j && j.ok && j.product && j.product.surfaces) || [];
+          if (!sf.length) return;
+          var bgs = [];
+          for (var i = 0; i < sf.length; i++) {
+            if (!sf[i].imgUrl) return;                      // every surface needs its photo
+            bgs.push({ key: 'bg-' + (i + 1), url: sf[i].imgUrl });
+          }
+          build(bgs, test);
+        })
+        .catch(function () {});
+    });
   }
 
   function build(bgs, test) {

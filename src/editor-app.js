@@ -230,6 +230,9 @@
     return new Promise((resolve, reject) => {
       const im = new Image();
       im.decoding = 'async';
+      // A photo kept on our own server (not in the shop gallery) is drawn into
+      // the saved preview, so it has to be requested with CORS.
+      try { if (new URL(url, location.href).origin !== location.origin) im.crossOrigin = 'anonymous'; } catch (e) { /* relative url */ }
       im.onload = () => resolve(im);
       im.onerror = () => reject(new Error('image ' + url));
       im.src = url;
