@@ -13,7 +13,7 @@
   'use strict';
   var BASE = 'https://danharita.github.io/harita-editor/';
   var API_BASE = 'https://dan-harita-api.onrender.com';  // שרת הקונפיג/עיצובים
-  var VER = '202612041221';           // גרסת הטוען (לבדיקה בקונסול: DHEditorLoader)
+  var VER = '202612041334';           // גרסת הטוען (לבדיקה בקונסול: DHEditorLoader)
   var LIVE = false;              // true = מוצג לכל הלקוחות (בכל המוצרים)
   // מוצרים שהעורך חי עליהם לכל הלקוחות בלי #dhtest (לפי PicID). שאר המוצרים
   // נשארים בפיילוט ומופיעים רק עם #dhtest. להוסיף מוצר = להוסיף את המזהה כאן.
@@ -152,13 +152,14 @@
   // ---- photos kept on our server ----
   // A product calibrated from parts on the staff board needs no background
   // image in the shop gallery: the server lists such products ("hosted") and
-  // gives each surface's photo address with the product's config.
+  // gives each surface's photo address with the product's config. The list is
+  // kept for a minute per tab, so browsing several products costs one request.
   var HOSTED_KEY = 'dh-editor-hosted';
   function hostedIds(fresh, done) {
     if (!fresh) {
       try {
         var c = JSON.parse(sessionStorage.getItem(HOSTED_KEY) || 'null');
-        if (c && c.ids && Date.now() - c.t < 10 * 60e3) return done(c.ids);
+        if (c && c.ids && Date.now() - c.t < 60e3) return done(c.ids);
       } catch (e) { /* no cache */ }
     }
     try {
