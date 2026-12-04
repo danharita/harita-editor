@@ -485,6 +485,8 @@
    * on layer GUIDE (hide it before engraving). opt.marks: [{x0,y0,x1,y1}] in
    * area mm — frames on layer LOGO marking where a customer image goes (the
    * designer places the prepared logo there; not for engraving).
+   * opt.zones: [{x,y,w,h}] in area mm — when a surface has several engraving
+   * zones, the guide outlines each zone instead of the whole area.
    */
   function toDXF(polys, area, opt) {
     const o = opt || {};
@@ -496,8 +498,12 @@
     const f = v => (Math.abs(v) < 5e-5 ? 0 : v).toFixed(4);
 
     const marks = (o.marks || []).map(m => [[m.x0, m.y0], [m.x1, m.y0], [m.x1, m.y1], [m.x0, m.y1]]);
+    // several engraving zones on one surface: the guide outlines each zone
+    const guides = (o.zones && o.zones.length > 1)
+      ? o.zones.map(z => [[z.x, z.y], [z.x + z.w, z.y], [z.x + z.w, z.y + z.h], [z.x, z.y + z.h]])
+      : [areaOutline(area)];
     const all = polys.slice().concat(marks);
-    if (o.guide) all.push(areaOutline(area));
+    if (o.guide) for (const g of guides) all.push(g);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const p of all) for (const [x, y] of p) {
       const X = tx(x), Y = ty(y);
@@ -535,7 +541,7 @@
 
     w(0, 'SECTION'); w(2, 'ENTITIES');
     for (const p of polys) poly(p, 'ENGRAVE', 7);
-    if (o.guide) poly(areaOutline(area), 'GUIDE', 1);
+    if (o.guide) for (const g of guides) poly(g, 'GUIDE', 1);
     for (const m of marks) poly(m, 'LOGO', 5);
     w(0, 'ENDSEC');
     w(0, 'EOF');
@@ -547,7 +553,9 @@
     const o = opt || {};
     const d = polysToPathD(polys, 4);
     let guide = '';
-    if (o.guide) {
+    if (o.guide && o.zones && o.zones.length > 1) {
+      guide = `\n  <g id="GUIDE" fill="none" stroke="#ff0000" stroke-width="0.1">${o.zones.map(z => `<rect x="${(+z.x).toFixed(3)}" y="${(+z.y).toFixed(3)}" width="${(+z.w).toFixed(3)}" height="${(+z.h).toFixed(3)}"/>`).join('')}</g>`;
+    } else if (o.guide) {
       guide = area.shape === 'ellipse'
         ? `<ellipse cx="${area.w / 2}" cy="${area.h / 2}" rx="${area.w / 2}" ry="${area.h / 2}"/>`
         : `<rect x="0" y="0" width="${area.w}" height="${area.h}"/>`;

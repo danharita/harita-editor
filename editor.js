@@ -1,4 +1,4 @@
-/* Dan Harita design editor 202612041334 */
+/* Dan Harita design editor 202612041444 */
 /*
  * EngraveEngine — turns text and symbols into engraving outlines (mm),
  * and writes DXF (R12) and SVG. The same outlines drive the on-screen
@@ -486,6 +486,8 @@
    * on layer GUIDE (hide it before engraving). opt.marks: [{x0,y0,x1,y1}] in
    * area mm — frames on layer LOGO marking where a customer image goes (the
    * designer places the prepared logo there; not for engraving).
+   * opt.zones: [{x,y,w,h}] in area mm — when a surface has several engraving
+   * zones, the guide outlines each zone instead of the whole area.
    */
   function toDXF(polys, area, opt) {
     const o = opt || {};
@@ -497,8 +499,12 @@
     const f = v => (Math.abs(v) < 5e-5 ? 0 : v).toFixed(4);
 
     const marks = (o.marks || []).map(m => [[m.x0, m.y0], [m.x1, m.y0], [m.x1, m.y1], [m.x0, m.y1]]);
+    // several engraving zones on one surface: the guide outlines each zone
+    const guides = (o.zones && o.zones.length > 1)
+      ? o.zones.map(z => [[z.x, z.y], [z.x + z.w, z.y], [z.x + z.w, z.y + z.h], [z.x, z.y + z.h]])
+      : [areaOutline(area)];
     const all = polys.slice().concat(marks);
-    if (o.guide) all.push(areaOutline(area));
+    if (o.guide) for (const g of guides) all.push(g);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const p of all) for (const [x, y] of p) {
       const X = tx(x), Y = ty(y);
@@ -536,7 +542,7 @@
 
     w(0, 'SECTION'); w(2, 'ENTITIES');
     for (const p of polys) poly(p, 'ENGRAVE', 7);
-    if (o.guide) poly(areaOutline(area), 'GUIDE', 1);
+    if (o.guide) for (const g of guides) poly(g, 'GUIDE', 1);
     for (const m of marks) poly(m, 'LOGO', 5);
     w(0, 'ENDSEC');
     w(0, 'EOF');
@@ -548,7 +554,9 @@
     const o = opt || {};
     const d = polysToPathD(polys, 4);
     let guide = '';
-    if (o.guide) {
+    if (o.guide && o.zones && o.zones.length > 1) {
+      guide = `\n  <g id="GUIDE" fill="none" stroke="#ff0000" stroke-width="0.1">${o.zones.map(z => `<rect x="${(+z.x).toFixed(3)}" y="${(+z.y).toFixed(3)}" width="${(+z.w).toFixed(3)}" height="${(+z.h).toFixed(3)}"/>`).join('')}</g>`;
+    } else if (o.guide) {
       guide = area.shape === 'ellipse'
         ? `<ellipse cx="${area.w / 2}" cy="${area.h / 2}" rx="${area.w / 2}" ry="${area.h / 2}"/>`
         : `<rect x="0" y="0" width="${area.w}" height="${area.h}"/>`;
@@ -612,7 +620,7 @@
   const EE = window.EngraveEngine;
   const SYMBOLS = window.DEMO_SYMBOLS;
   const CSS_TEXT = '.dhe { --ground: #f6f4f0; --surface: #ffffff; --surface-2: #f7f5f1; --ink: #1d1a16; --muted: #6b645a; --line: #e0dbd2; --accent: #8f6f33; --accent-ink: #ffffff; --accent-soft: #f2eadb; --brand: #c8a96e; --danger: #b3261e; --danger-soft: #fbeae8; --stage: #e7e3dc; --focus: #2f6fd6; --ok: #1e7b3a; direction: rtl; text-align: right; color: var(--ink); font-family: inherit; font-size: 16px; line-height: 1.4; display: grid; gap: 12px; margin: 12px 0 20px; padding: 12px; background: var(--ground); border: 1px solid var(--line); border-radius: 14px; box-sizing: border-box; width: 100%; max-width: 760px; } .dhe *, .dhe *::before, .dhe *::after { box-sizing: border-box; } .dhe [hidden] { display: none !important; } .dhe button, .dhe textarea, .dhe input, .dhe output { font-family: inherit; color: inherit; margin: 0; text-transform: none; letter-spacing: normal; box-shadow: none; background-image: none; float: none; text-shadow: none; } .dhe button { cursor: pointer; line-height: 1.2; -webkit-tap-highlight-color: transparent; } .dhe :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .dhe p { margin: 0; } .dhe h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .02em; color: var(--muted); line-height: 1.3; } .dhe .dhe-btn { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; height: auto; } .dhe .dhe-btn:hover { border-color: var(--accent); } .dhe .dhe-btn:disabled { opacity: .45; cursor: default; border-color: var(--line); } .dhe .dhe-btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); } .dhe .dhe-btn.primary:hover { filter: brightness(1.06); } .dhe .dhe-btn.danger { color: var(--danger); } .dhe .dhe-btn.icon { width: 44px; padding: 0; } .dhe .dhe-btn svg { width: 20px; height: 20px; } .dhe .dhe-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .dhe .dhe-bar .grow { flex: 1; min-width: 0; } .dhe .dhe-save { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); } .dhe .dhe-save .dhe-save-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 62px; padding: 16px 20px; font-size: 18px; font-weight: 800; border-radius: 14px; box-shadow: 0 4px 16px rgba(143,111,51,.30); } .dhe .dhe-save .dhe-save-btn svg { width: 24px; height: 24px; flex: 0 0 auto; } .dhe .dhe-save-note { margin: 11px 4px 0; font-size: 13px; line-height: 1.45; color: var(--muted); text-align: center; } .dhe .dhe-status { font-size: 14px; color: var(--muted); font-weight: 600; margin-top: 8px; text-align: center; } .dhe .dhe-status.ok { color: var(--ok); } .dhe .dhe-status.dirty { color: var(--accent); } .dhe .dhe-test { font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 9px; } .dhe .dhe-tabs { display: inline-flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; justify-self: start; } .dhe .dhe-tabs button { min-height: 38px; padding: 0 16px; border: 0; border-radius: 9px; background: transparent; font-weight: 600; font-size: 15px; color: var(--muted); } .dhe .dhe-tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); } .dhe .dhe-tabs .count { font-weight: 400; color: var(--muted); } .dhe .dhe-stage-wrap { display: grid; gap: 6px; justify-items: center; } .dhe .dhe-stage { position: relative; width: 100%; background: var(--stage); border-radius: 12px; overflow: hidden; } .dhe .dhe-stage img.dhe-bg { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; display: block; margin: 0; user-select: none; -webkit-user-drag: none; pointer-events: none; border: 0; } .dhe .dhe-stage .canvas-container { position: absolute !important; inset: 0; } .dhe .dhe-stage canvas { max-width: none !important; max-height: none !important; } .dhe .dhe-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 600; background: var(--stage); text-align: center; padding: 16px; z-index: 2; } .dhe .dhe-readout { width: 100%; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); min-height: 18px; } .dhe .dhe-readout strong { color: var(--ink); font-weight: 600; } .dhe .dhe-quick { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; } .dhe .dhe-size { display: inline-flex; align-items: stretch; border: 2px solid var(--accent); border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.12); } .dhe .dhe-size button { width: 60px; min-height: 52px; border: 0; background: var(--accent-soft); color: var(--accent); font-size: 30px; font-weight: 700; line-height: 1; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dhe .dhe-size button:active { background: var(--accent); color: var(--accent-ink); } .dhe .dhe-size-label { display: inline-flex; align-items: center; justify-content: center; min-width: 96px; padding: 0 14px; font-size: 18px; font-weight: 700; color: var(--ink); } .dhe .dhe-fine { color: var(--muted); font-size: 13px; } .dhe .dhe-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; } .dhe .dhe-toolbar .grow { flex: 1; } .dhe .dhe-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 12px; } .dhe .dhe-hint { color: var(--muted); font-size: 15px; } .dhe .dhe-edit { position: absolute; top: 6px; left: 6px; right: 6px; z-index: 6; display: flex; gap: 6px; align-items: flex-start; } .dhe .dhe-edit textarea { flex: 1; min-width: 0; min-height: 46px; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 10px; background: rgba(255, 255, 255, 0.95); color: #1d1a16; padding: 9px 12px; font-size: 18px; line-height: 1.35; resize: none; overflow: auto; unicode-bidi: plaintext; text-align: center; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); } .dhe .dhe-edit textarea:focus { outline: none; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22), 0 0 0 3px var(--accent-soft); } .dhe .dhe-edit textarea::placeholder { color: #8d857a; } .dhe .dhe-edit button { width: 46px; min-height: 46px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-size: 20px; font-weight: 700; padding: 0; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); } .dhe .dhe-fonts { display: grid; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; } .dhe .dhe-fonts::-webkit-scrollbar { display: none; } .dhe .dhe-fonts.dhe-dragging { cursor: grabbing; } .dhe .dhe-fonts.dhe-dragging .dhe-chip { pointer-events: none; } /* gentle, always-visible scrollbar under the fonts (shows there are more) */ .dhe .dhe-fontscroll { position: relative; height: 4px; border-radius: 999px; background: var(--accent-soft); margin: 6px 6px 0; } .dhe .dhe-fontscroll-thumb { position: absolute; top: 0; height: 100%; min-width: 20%; border-radius: 999px; background: var(--accent); opacity: .5; cursor: grab; touch-action: none; } .dhe .dhe-fontscroll-thumb:active { cursor: grabbing; opacity: .75; } .dhe .dhe-font-row { display: flex; gap: 8px; width: max-content; } .dhe .dhe-chip { flex: 0 0 96px; min-height: 52px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); padding: 5px 8px; display: grid; gap: 1px; text-align: center; cursor: pointer; } .dhe .dhe-chip .sample { font-size: 18px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; } .dhe .dhe-chip .name { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .dhe .dhe-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); } .dhe .dhe-chip.warn .name { color: var(--danger); } .dhe .dhe-chip.loading { opacity: .55; } .dhe .dhe-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; } .dhe .dhe-stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); } .dhe .dhe-stepper button { width: 44px; min-height: 42px; border: 0; background: var(--surface-2); font-size: 20px; font-weight: 700; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dhe .dhe-stepper button:active { background: var(--accent-soft); } .dhe .dhe-stepper output { min-width: 128px; text-align: center; font-size: 14px; padding: 0 6px; } .dhe .dhe-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; } .dhe .dhe-seg button { min-height: 42px; padding: 0 12px; border: 0; background: var(--surface-2); font-weight: 600; font-size: 14px; } .dhe .dhe-seg button + button { border-inline-start: 1px solid var(--line); } .dhe .dhe-seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); } .dhe .dhe-symbols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .dhe .dhe-sym { border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); padding: 10px 6px 6px; display: grid; gap: 4px; justify-items: center; font-size: 13px; color: var(--muted); } .dhe .dhe-sym svg { width: 44px; height: 38px; color: var(--ink); } .dhe .dhe-sym:hover { border-color: var(--accent); } .dhe .dhe-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .dhe .dhe-nudge-label { font-size: 13px; font-weight: 600; color: var(--muted); margin-inline-end: 4px; } .dhe .dhe-nudge button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); display: inline-grid; place-items: center; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dhe .dhe-nudge button.wide { width: auto; padding: 0 14px; font-weight: 600; font-size: 14px; } .dhe .dhe-nudge button svg { width: 20px; height: 20px; } .dhe .dhe-nudge button:active { background: var(--accent-soft); border-color: var(--accent); } .dhe .dhe-issues { padding: 10px 14px; background: var(--danger-soft); color: var(--danger); border-radius: 10px; display: grid; gap: 4px; font-size: 14px; font-weight: 600; } .dhe details.dhe-settings { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; } .dhe details.dhe-settings summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; font-size: 15px; } .dhe details.dhe-settings .body { display: grid; gap: 10px; padding-bottom: 14px; font-size: 15px; } .dhe details.dhe-settings label { display: flex; gap: 8px; align-items: center; font-weight: 400; margin: 0; } .dhe details.dhe-settings input { width: 18px; height: 18px; accent-color: var(--accent); } .dhe .dhe-toast { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); margin: 0 auto; max-width: 520px; background: var(--ink); color: #fff; border-radius: 12px; padding: 12px 16px; font-weight: 600; font-size: 15px; box-shadow: 0 6px 24px rgba(0,0,0,.25); transition: opacity .2s, transform .2s; z-index: 2147483000; opacity: 0; transform: translateY(8px); pointer-events: none; text-align: center; } .dhe .dhe-toast.show { opacity: 1; transform: none; } @media (prefers-reduced-motion: reduce) { .dhe .dhe-toast { transition: none; } } @media (max-width: 420px) { .dhe { padding: 10px; } .dhe .dhe-stepper output { min-width: 108px; } .dhe .dhe-bar .dhe-btn { padding: 0 12px; } } ';
-  const VERSION = '202612041334';
+  const VERSION = '202612041444';
 
   // ------------------------------------------------------------------ config
 
@@ -1359,7 +1367,7 @@
       } else {
         // an empty text box: a big, tappable hint frame ("tap here to add
         // text"). The hint itself is drawn in after:render.
-        const A = s.areaMm;
+        const A = zoneAt(o.cx, o.cy, s);
         const w = Math.min(A.w * 0.66, A.w - 4), h = Math.min(Math.max(o.sizeMm || 10, A.h * 0.2), A.h - 4);
         fo = new fabric.Rect(Object.assign({}, CTRL, { width: w, height: h, fill: 'rgba(200,169,110,0.12)', left: o.cx, top: o.cy }));
         fo.dhIc = { x: 0, y: 0 };
@@ -1371,11 +1379,24 @@
       return fo;
     }
 
+    // The engraving zones of a surface, in its mm frame (one zone = the whole area).
+    function zonesOf(s) { s = s || surf(); return s.zonesMm || [{ x: 0, y: 0, w: s.areaMm.w, h: s.areaMm.h }]; }
+    // The zone a point belongs to: the one it is in, else the nearest.
+    function zoneAt(x, y, s) {
+      const Z = zonesOf(s);
+      let best = Z[0], bd = Infinity;
+      for (const z of Z) {
+        const dx = Math.max(z.x - x, 0, x - (z.x + z.w)), dy = Math.max(z.y - y, 0, y - (z.y + z.h));
+        const d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = z; }
+      }
+      return best;
+    }
     function clampFo(fo) {
-      const A = surf().areaMm;
+      const z = zoneAt(fo.left, fo.top);
       const hw = fo.width * fo.scaleX / 2, hh = fo.height * fo.scaleY / 2;
-      fo.left = hw * 2 >= A.w ? A.w / 2 : Math.min(Math.max(fo.left, hw), A.w - hw);
-      fo.top = hh * 2 >= A.h ? A.h / 2 : Math.min(Math.max(fo.top, hh), A.h - hh);
+      fo.left = hw * 2 >= z.w ? z.x + z.w / 2 : Math.min(Math.max(fo.left, z.x + hw), z.x + z.w - hw);
+      fo.top = hh * 2 >= z.h ? z.y + z.h / 2 : Math.min(Math.max(fo.top, z.y + hh), z.y + z.h - hh);
       fo.setCoords();
     }
     function applyHitPadding(fo) {
@@ -1384,14 +1405,15 @@
       fo.setCoords();
     }
     function snapClamp(fo) {
-      const A = surf().areaMm, snap = 8 / k;
-      guides.v = Math.abs(fo.left - A.w / 2) < snap; if (guides.v) fo.left = A.w / 2;
-      guides.h = Math.abs(fo.top - A.h / 2) < snap; if (guides.h) fo.top = A.h / 2;
+      const z = zoneAt(fo.left, fo.top), snap = 8 / k;
+      guides.z = z;
+      guides.v = Math.abs(fo.left - (z.x + z.w / 2)) < snap; if (guides.v) fo.left = z.x + z.w / 2;
+      guides.h = Math.abs(fo.top - (z.y + z.h / 2)) < snap; if (guides.h) fo.top = z.y + z.h / 2;
       clampFo(fo);
     }
     function limitScale(fo, sc) {
-      const A = surf().areaMm, o = findObj(fo.dhId);
-      const sMax = Math.min(2 * Math.min(fo.left, A.w - fo.left) / fo.width, 2 * Math.min(fo.top, A.h - fo.top) / fo.height);
+      const z = zoneAt(fo.left, fo.top), o = findObj(fo.dhId);
+      const sMax = Math.min(2 * Math.min(fo.left - z.x, z.x + z.w - fo.left) / fo.width, 2 * Math.min(fo.top - z.y, z.y + z.h - fo.top) / fo.height);
       let sMin = 0.05;
       if (o && o.type === 'text') sMin = 2 / o.sizeMm;
       if (o && o.type === 'symbol') sMin = 3 / o.widthMm;
@@ -1433,7 +1455,7 @@
 
     function placeObject(o, opts) {
       const options = opts || {};
-      const A = surf().areaMm;
+      const A = zoneAt(o.cx, o.cy);
       const key = o.type === 'text' ? 'sizeMm' : 'widthMm';
       const before = o[key];
       if (o.type === 'text' && o.prefSizeMm && o.sizeMm < o.prefSizeMm) o.sizeMm = o.prefSizeMm;
@@ -1617,14 +1639,16 @@
         c.save();
         c.setTransform(v[0] * r, 0, 0, v[3] * r, v[4] * r, v[5] * r);
         const outline = () => {
+          if (surf().zonesMm) { for (const z of surf().zonesMm) c.strokeRect(z.x, z.y, z.w, z.h); return; }
           if (surf().area.shape === 'ellipse') { c.beginPath(); c.ellipse(A.w / 2, A.h / 2, A.w / 2, A.h / 2, 0, 0, Math.PI * 2); c.stroke(); } else c.strokeRect(0, 0, A.w, A.h);
         };
         c.lineWidth = 2.4 * px; c.strokeStyle = 'rgba(0,0,0,0.35)'; c.setLineDash([]); outline();
         c.lineWidth = 1.3 * px; c.strokeStyle = 'rgba(255,255,255,0.92)'; c.setLineDash([6 * px, 4 * px]); outline();
         c.setLineDash([]);
         c.strokeStyle = '#e8b04a'; c.lineWidth = 1.5 * px;
-        if (guides.v) { c.beginPath(); c.moveTo(A.w / 2, 0); c.lineTo(A.w / 2, A.h); c.stroke(); }
-        if (guides.h) { c.beginPath(); c.moveTo(0, A.h / 2); c.lineTo(A.w, A.h / 2); c.stroke(); }
+        const gz = (surf().zonesMm && guides.z) || { x: 0, y: 0, w: A.w, h: A.h };
+        if (guides.v) { c.beginPath(); c.moveTo(gz.x + gz.w / 2, gz.y); c.lineTo(gz.x + gz.w / 2, gz.y + gz.h); c.stroke(); }
+        if (guides.h) { c.beginPath(); c.moveTo(gz.x, gz.y + gz.h / 2); c.lineTo(gz.x + gz.w, gz.y + gz.h / 2); c.stroke(); }
         for (const id of badIds) {
           const fo = foMap.get(id);
           if (!fo) continue;
@@ -1792,13 +1816,16 @@
 
     // ---------------------------------------------------------- actions
 
-    function freeSpot(A) {
-      const taken = cur().objects.map(o => o.cy);
+    function freeSpot() {
+      const Z = zonesOf(), objs = cur().objects;
       for (const dy of [0, 0.25, -0.25, 0.4, -0.4]) {
-        const y = A.h / 2 + dy * A.h;
-        if (!taken.some(t => Math.abs(t - y) < A.h * 0.12)) return { cx: A.w / 2, cy: y };
+        for (const A of Z) {
+          const y = A.y + A.h / 2 + dy * A.h, x = A.x + A.w / 2;
+          const taken = objs.some(o => o.cx >= A.x && o.cx <= A.x + A.w && Math.abs(o.cy - y) < A.h * 0.12);
+          if (!taken) return { cx: x, cy: y };
+        }
       }
-      return { cx: A.w / 2, cy: A.h / 2 };
+      return { cx: Z[0].x + Z[0].w / 2, cy: Z[0].y + Z[0].h / 2 };
     }
 
     function newText(s, text, font, spot) {
@@ -1812,7 +1839,7 @@
       const empty = cur().objects.find(o => o.type === 'text' && !String(o.text || '').trim());
       if (empty) { syncPanel(true); startEdit(empty); return; }
       if (cur().objects.filter(o => o.type === 'text').length >= s.limits.textBoxes) { toast(`אפשר עד ${s.limits.textBoxes} תיבות טקסט על ה${s.label}`); return; }
-      const o = newText(s, '', lastFont, freeSpot(s.areaMm));
+      const o = newText(s, '', lastFont, freeSpot());
       cur().objects.push(o);
       placeObject(o, { select: true });
       syncPanel(true);
@@ -1821,12 +1848,12 @@
     }
 
     function addSymbol(sym) {
-      const s = surf(), A = s.areaMm;
+      const s = surf(), spot = freeSpot(), A = zoneAt(spot.cx, spot.cy, s);
       // Symbol limit is per product/surface (so a set gets up to the cap on
       // each item), not across the whole order.
       const symCap = Math.min(s.limits.symbols, bridge.symbolCap);
       if (cur().objects.filter(o => o.type === 'symbol').length >= symCap) { toast(`אפשר עד ${symCap} סמלים על ה${s.label}`); return; }
-      const o = { id: uid(), type: 'symbol', symbol: sym.id, widthMm: round2(Math.min(sym.defaultWidthMm, A.h * 0.7)), ...freeSpot(A) };
+      const o = { id: uid(), type: 'symbol', symbol: sym.id, widthMm: round2(Math.min(sym.defaultWidthMm, A.h * 0.7)), ...spot };
       cur().objects.push(o);
       placeObject(o, { select: true });
       E.symPanel.hidden = true;
@@ -1859,13 +1886,13 @@
         }
         u = await registerUpload(uid(), file.name || 'logo', type, blob, true);
       } catch (e) { toast('לא הצלחנו לקרוא את הקובץ. נסו קובץ JPG או PNG.'); return; }
-      const s = surf(), A = s.areaMm, aspect = u.h / u.w;
+      const s = surf(), spot = freeSpot(), A = zoneAt(spot.cx, spot.cy, s), aspect = u.h / u.w;
       let o = target && findObj(target.id);
       if (o) {
         o.upl = u.id; o.aspect = aspect; o.name = u.name;
       } else {
         const widthMm = round2(Math.min(A.w * 0.6, (A.h * 0.7) / aspect));
-        o = { id: uid(), type: 'image', upl: u.id, name: u.name, aspect, widthMm, ...freeSpot(A) };
+        o = { id: uid(), type: 'image', upl: u.id, name: u.name, aspect, widthMm, ...spot };
         cur().objects.push(o);
       }
       placeObject(o, { select: true });
@@ -2166,11 +2193,11 @@
       const out = {};
       const checked = bridge.checkedSymbols();
       for (const s of SURFACES) {
-        const A = s.areaMm;
+        const A = zonesOf(s)[0];
         let lines = bridge.readFields(s.textFields);
         if (lines.length > s.limits.linesPerBox) lines = lines.slice(0, s.limits.linesPerBox - 1).concat(lines.slice(s.limits.linesPerBox - 1).join(' '));
         lines = lines.map(l => [...l].slice(0, s.limits.charsPerLine).join(''));
-        const objects = [newText(s, lines.join('\n'), font, { cx: A.w / 2, cy: A.h / 2 })];
+        const objects = [newText(s, lines.join('\n'), font, { cx: A.x + A.w / 2, cy: A.y + A.h / 2 })];
         out[s.key] = { objects };
       }
       // symbols ticked on the page go on the first surface, above the text
@@ -2179,8 +2206,8 @@
       for (const label of checked) {
         const sym = SYMBOLS.find(x => SYMBOL_OPTION[x.id] === label);
         if (!sym || n >= Math.min(s0.limits.symbols, bridge.symbolCap)) continue;
-        const A = s0.areaMm;
-        out[s0.key].objects.push({ id: uid(), type: 'symbol', symbol: sym.id, widthMm: round2(Math.min(sym.defaultWidthMm, A.h * 0.3)), cx: A.w / 2 + (n - (checked.length - 1) / 2) * A.w * 0.2, cy: A.h * 0.2 });
+        const Z0 = zonesOf(s0), A = Z0[Z0.length > 1 ? 1 : 0], two = Z0.length > 1;
+        out[s0.key].objects.push({ id: uid(), type: 'symbol', symbol: sym.id, widthMm: round2(Math.min(sym.defaultWidthMm, A.h * (two ? 0.7 : 0.3))), cx: A.x + A.w / 2 + (n - (checked.length - 1) / 2) * A.w * (two ? 0.35 : 0.2), cy: A.y + A.h * (two ? 0.5 : 0.2) });
         n++;
       }
       return out;
@@ -2239,8 +2266,9 @@
           const w = o.widthMm, h = o.widthMm * o.aspect;
           return { x0: o.cx - w / 2, y0: o.cy - h / 2, x1: o.cx + w / 2, y1: o.cy + h / 2 };
         });
-        files.push({ name: `${id}_${s.fileLabel}.dxf`, data: EE.toDXF(polys, area, { origin, guide, marks }) });
-        files.push({ name: `${id}_${s.fileLabel}.svg`, data: EE.toSVG(polys, area, { guide, marks }) });
+        const zones = s.zonesMm || null;
+        files.push({ name: `${id}_${s.fileLabel}.dxf`, data: EE.toDXF(polys, area, { origin, guide, marks, zones }) });
+        files.push({ name: `${id}_${s.fileLabel}.svg`, data: EE.toSVG(polys, area, { guide, marks, zones }) });
         files.push({ name: `${id}_${s.fileLabel}_preview.jpg`, data: await previewBlob(s, polys, objs) });
         const imgFiles = {};
         for (const o of objs) {
@@ -2251,7 +2279,7 @@
           files.push({ name: imgFiles[o.id], data: u.blob });
         }
         design.surfaces.push({
-          key: s.key, fileLabel: s.fileLabel, areaMm: s.areaMm,
+          key: s.key, fileLabel: s.fileLabel, areaMm: s.areaMm, zonesMm: s.zonesMm || undefined,
           objects: objs.map(o => o.type === 'text'
             ? { type: 'text', text: o.text, font: o.font, fontLabel: fontLabel(o.font), sizeMm: o.sizeMm, align: o.align, lineSpacing: o.lineSpacing, cxMm: round2(o.cx), cyMm: round2(o.cy) }
             : o.type === 'image'
@@ -2400,7 +2428,7 @@
       const fo = canvas.getActiveObject();
       if (!fo) return false;
       const A = surf().areaMm, s = nudgeStep();
-      if (dir === 'center') { fo.left = A.w / 2; fo.top = A.h / 2; }
+      if (dir === 'center') { const z = zoneAt(fo.left, fo.top); fo.left = z.x + z.w / 2; fo.top = z.y + z.h / 2; }
       else if (dir === 'left') fo.left -= s;
       else if (dir === 'right') fo.left += s;
       else if (dir === 'up') fo.top -= s;
@@ -2610,6 +2638,26 @@
     return lib;
   }
 
+  // Several engraving zones on one photo. The main zone (area + areaMm) sets
+  // the photo's scale; each extra zone (in % of the photo) is converted to mm
+  // with that scale. The surface's working frame becomes the box around all the
+  // zones, so the editor, the preview and the DXF keep one coordinate system and
+  // the zones keep their real distance from each other.
+  function applyZones(d, extra, W, H) {
+    const p = (d.area.wPct / 100 * W) / d.areaMm.w;                 // photo px per mm
+    const ox = d.area.xPct / 100 * W, oy = d.area.yPct / 100 * H;
+    const z = [{ x: 0, y: 0, w: d.areaMm.w, h: d.areaMm.h }].concat(extra
+      .filter(a => a && a.wPct > 0 && a.hPct > 0)
+      .map(a => ({ x: (a.xPct / 100 * W - ox) / p, y: (a.yPct / 100 * H - oy) / p, w: a.wPct / 100 * W / p, h: a.hPct / 100 * H / p })));
+    if (z.length < 2) return;
+    const minX = Math.min(...z.map(q => q.x)), minY = Math.min(...z.map(q => q.y));
+    const maxX = Math.max(...z.map(q => q.x + q.w)), maxY = Math.max(...z.map(q => q.y + q.h));
+    const r3 = v => Math.round(v * 1000) / 1000;
+    d.zonesMm = z.map(q => ({ x: r3(q.x - minX), y: r3(q.y - minY), w: r3(q.w), h: r3(q.h) }));
+    d.areaMm = { w: r3(maxX - minX), h: r3(maxY - minY) };
+    d.area = { xPct: (ox + minX * p) / W * 100, yPct: (oy + minY * p) / H * 100, wPct: (maxX - minX) * p / W * 100, hPct: (maxY - minY) * p / H * 100, shape: 'rect' };
+  }
+
   async function resolveSurfaces(ctx, bridge) {
     // Group the images by base name and pick the product on the page (the
     // base with the most images — normally the only one). Within it, order
@@ -2629,7 +2677,7 @@
       // Calibrated by product id: the page's background images are this
       // product's surfaces whatever they are named — take them all, by number.
       imgs = parsed.slice().sort(byIndex);
-      entries = srv.surfaces.map((s, i) => ({ lib: srvSurfaceToLib(s, i), area: s.area }));
+      entries = srv.surfaces.map((s, i) => ({ lib: srvSurfaceToLib(s, i), area: s.area, zones: Array.isArray(s.zones) ? s.zones : null }));
     } else {
       let libKeys = PRODUCTS_BY_ID[bridge.productId] || PRODUCTS[base] || (SURFACES_LIB[base] ? [base] : null);
       if (!libKeys) { console.warn('[DHEditor] no product config for "' + base + '", assuming board+knife'); libKeys = ['board', 'knife']; }
@@ -2643,6 +2691,8 @@
       const lib = libOf(entry);
       const d = Object.assign({}, lib, entry.area ? { area: entry.area } : {}, { key: lib.slot, order: ord, img: imgObj });
       d.area = d.area || autoArea(imgObj.w, imgObj.h, d.areaMm);
+      d.zonesMm = null;
+      if (entry.zones && entry.zones.length) applyZones(d, entry.zones, imgObj.w, imgObj.h);
       // Paid-upgrade surface: show the price (read live from the site) on its tab.
       if (d.gate) {
         const yes = bridge.sideOptionYesText(d.gate.nameIncludes, d.gate.yesIncludes);
@@ -2650,7 +2700,7 @@
         if (price) d.label = `${lib.label} (${price.replace(/\s/g, '')})`;
       }
       const rImg = (d.area.wPct * imgObj.w) / (d.area.hPct * imgObj.h), rMm = d.areaMm.w / d.areaMm.h;
-      if (Math.abs(rImg / rMm - 1) > 0.02) console.warn(`[DHEditor] ${lib.slot}: area ratio ${rImg.toFixed(3)} vs ${rMm.toFixed(3)} mm — the box may not sit on the engraving zone`);
+      if (!d.zonesMm && Math.abs(rImg / rMm - 1) > 0.02) console.warn(`[DHEditor] ${lib.slot}: area ratio ${rImg.toFixed(3)} vs ${rMm.toFixed(3)} mm — the box may not sit on the engraving zone`);
       out.push(d);
       usedSlots.add(lib.slot);
     };

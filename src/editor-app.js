@@ -757,7 +757,7 @@
       } else {
         // an empty text box: a big, tappable hint frame ("tap here to add
         // text"). The hint itself is drawn in after:render.
-        const A = s.areaMm;
+        const A = zoneAt(o.cx, o.cy, s);
         const w = Math.min(A.w * 0.66, A.w - 4), h = Math.min(Math.max(o.sizeMm || 10, A.h * 0.2), A.h - 4);
         fo = new fabric.Rect(Object.assign({}, CTRL, { width: w, height: h, fill: 'rgba(200,169,110,0.12)', left: o.cx, top: o.cy }));
         fo.dhIc = { x: 0, y: 0 };
@@ -769,11 +769,24 @@
       return fo;
     }
 
+    // The engraving zones of a surface, in its mm frame (one zone = the whole area).
+    function zonesOf(s) { s = s || surf(); return s.zonesMm || [{ x: 0, y: 0, w: s.areaMm.w, h: s.areaMm.h }]; }
+    // The zone a point belongs to: the one it is in, else the nearest.
+    function zoneAt(x, y, s) {
+      const Z = zonesOf(s);
+      let best = Z[0], bd = Infinity;
+      for (const z of Z) {
+        const dx = Math.max(z.x - x, 0, x - (z.x + z.w)), dy = Math.max(z.y - y, 0, y - (z.y + z.h));
+        const d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = z; }
+      }
+      return best;
+    }
     function clampFo(fo) {
-      const A = surf().areaMm;
+      const z = zoneAt(fo.left, fo.top);
       const hw = fo.width * fo.scaleX / 2, hh = fo.height * fo.scaleY / 2;
-      fo.left = hw * 2 >= A.w ? A.w / 2 : Math.min(Math.max(fo.left, hw), A.w - hw);
-      fo.top = hh * 2 >= A.h ? A.h / 2 : Math.min(Math.max(fo.top, hh), A.h - hh);
+      fo.left = hw * 2 >= z.w ? z.x + z.w / 2 : Math.min(Math.max(fo.left, z.x + hw), z.x + z.w - hw);
+      fo.top = hh * 2 >= z.h ? z.y + z.h / 2 : Math.min(Math.max(fo.top, z.y + hh), z.y + z.h - hh);
       fo.setCoords();
     }
     function applyHitPadding(fo) {
@@ -782,14 +795,15 @@
       fo.setCoords();
     }
     function snapClamp(fo) {
-      const A = surf().areaMm, snap = 8 / k;
-      guides.v = Math.abs(fo.left - A.w / 2) < snap; if (guides.v) fo.left = A.w / 2;
-      guides.h = Math.abs(fo.top - A.h / 2) < snap; if (guides.h) fo.top = A.h / 2;
+      const z = zoneAt(fo.left, fo.top), snap = 8 / k;
+      guides.z = z;
+      guides.v = Math.abs(fo.left - (z.x + z.w / 2)) < snap; if (guides.v) fo.left = z.x + z.w / 2;
+      guides.h = Math.abs(fo.top - (z.y + z.h / 2)) < snap; if (guides.h) fo.top = z.y + z.h / 2;
       clampFo(fo);
     }
     function limitScale(fo, sc) {
-      const A = surf().areaMm, o = findObj(fo.dhId);
-      const sMax = Math.min(2 * Math.min(fo.left, A.w - fo.left) / fo.width, 2 * Math.min(fo.top, A.h - fo.top) / fo.height);
+      const z = zoneAt(fo.left, fo.top), o = findObj(fo.dhId);
+      const sMax = Math.min(2 * Math.min(fo.left - z.x, z.x + z.w - fo.left) / fo.width, 2 * Math.min(fo.top - z.y, z.y + z.h - fo.top) / fo.height);
       let sMin = 0.05;
       if (o && o.type === 'text') sMin = 2 / o.sizeMm;
       if (o && o.type === 'symbol') sMin = 3 / o.widthMm;
@@ -831,7 +845,7 @@
 
     function placeObject(o, opts) {
       const options = opts || {};
-      const A = surf().areaMm;
+      const A = zoneAt(o.cx, o.cy);
       const key = o.type === 'text' ? 'sizeMm' : 'widthMm';
       const before = o[key];
       if (o.type === 'text' && o.prefSizeMm && o.sizeMm < o.prefSizeMm) o.sizeMm = o.prefSizeMm;
@@ -1015,14 +1029,16 @@
         c.save();
         c.setTransform(v[0] * r, 0, 0, v[3] * r, v[4] * r, v[5] * r);
         const outline = () => {
+          if (surf().zonesMm) { for (const z of surf().zonesMm) c.strokeRect(z.x, z.y, z.w, z.h); return; }
           if (surf().area.shape === 'ellipse') { c.beginPath(); c.ellipse(A.w / 2, A.h / 2, A.w / 2, A.h / 2, 0, 0, Math.PI * 2); c.stroke(); } else c.strokeRect(0, 0, A.w, A.h);
         };
         c.lineWidth = 2.4 * px; c.strokeStyle = 'rgba(0,0,0,0.35)'; c.setLineDash([]); outline();
         c.lineWidth = 1.3 * px; c.strokeStyle = 'rgba(255,255,255,0.92)'; c.setLineDash([6 * px, 4 * px]); outline();
         c.setLineDash([]);
         c.strokeStyle = '#e8b04a'; c.lineWidth = 1.5 * px;
-        if (guides.v) { c.beginPath(); c.moveTo(A.w / 2, 0); c.lineTo(A.w / 2, A.h); c.stroke(); }
-        if (guides.h) { c.beginPath(); c.moveTo(0, A.h / 2); c.lineTo(A.w, A.h / 2); c.stroke(); }
+        const gz = (surf().zonesMm && guides.z) || { x: 0, y: 0, w: A.w, h: A.h };
+        if (guides.v) { c.beginPath(); c.moveTo(gz.x + gz.w / 2, gz.y); c.lineTo(gz.x + gz.w / 2, gz.y + gz.h); c.stroke(); }
+        if (guides.h) { c.beginPath(); c.moveTo(gz.x, gz.y + gz.h / 2); c.lineTo(gz.x + gz.w, gz.y + gz.h / 2); c.stroke(); }
         for (const id of badIds) {
           const fo = foMap.get(id);
           if (!fo) continue;
@@ -1190,13 +1206,16 @@
 
     // ---------------------------------------------------------- actions
 
-    function freeSpot(A) {
-      const taken = cur().objects.map(o => o.cy);
+    function freeSpot() {
+      const Z = zonesOf(), objs = cur().objects;
       for (const dy of [0, 0.25, -0.25, 0.4, -0.4]) {
-        const y = A.h / 2 + dy * A.h;
-        if (!taken.some(t => Math.abs(t - y) < A.h * 0.12)) return { cx: A.w / 2, cy: y };
+        for (const A of Z) {
+          const y = A.y + A.h / 2 + dy * A.h, x = A.x + A.w / 2;
+          const taken = objs.some(o => o.cx >= A.x && o.cx <= A.x + A.w && Math.abs(o.cy - y) < A.h * 0.12);
+          if (!taken) return { cx: x, cy: y };
+        }
       }
-      return { cx: A.w / 2, cy: A.h / 2 };
+      return { cx: Z[0].x + Z[0].w / 2, cy: Z[0].y + Z[0].h / 2 };
     }
 
     function newText(s, text, font, spot) {
@@ -1210,7 +1229,7 @@
       const empty = cur().objects.find(o => o.type === 'text' && !String(o.text || '').trim());
       if (empty) { syncPanel(true); startEdit(empty); return; }
       if (cur().objects.filter(o => o.type === 'text').length >= s.limits.textBoxes) { toast(`אפשר עד ${s.limits.textBoxes} תיבות טקסט על ה${s.label}`); return; }
-      const o = newText(s, '', lastFont, freeSpot(s.areaMm));
+      const o = newText(s, '', lastFont, freeSpot());
       cur().objects.push(o);
       placeObject(o, { select: true });
       syncPanel(true);
@@ -1219,12 +1238,12 @@
     }
 
     function addSymbol(sym) {
-      const s = surf(), A = s.areaMm;
+      const s = surf(), spot = freeSpot(), A = zoneAt(spot.cx, spot.cy, s);
       // Symbol limit is per product/surface (so a set gets up to the cap on
       // each item), not across the whole order.
       const symCap = Math.min(s.limits.symbols, bridge.symbolCap);
       if (cur().objects.filter(o => o.type === 'symbol').length >= symCap) { toast(`אפשר עד ${symCap} סמלים על ה${s.label}`); return; }
-      const o = { id: uid(), type: 'symbol', symbol: sym.id, widthMm: round2(Math.min(sym.defaultWidthMm, A.h * 0.7)), ...freeSpot(A) };
+      const o = { id: uid(), type: 'symbol', symbol: sym.id, widthMm: round2(Math.min(sym.defaultWidthMm, A.h * 0.7)), ...spot };
       cur().objects.push(o);
       placeObject(o, { select: true });
       E.symPanel.hidden = true;
@@ -1257,13 +1276,13 @@
         }
         u = await registerUpload(uid(), file.name || 'logo', type, blob, true);
       } catch (e) { toast('לא הצלחנו לקרוא את הקובץ. נסו קובץ JPG או PNG.'); return; }
-      const s = surf(), A = s.areaMm, aspect = u.h / u.w;
+      const s = surf(), spot = freeSpot(), A = zoneAt(spot.cx, spot.cy, s), aspect = u.h / u.w;
       let o = target && findObj(target.id);
       if (o) {
         o.upl = u.id; o.aspect = aspect; o.name = u.name;
       } else {
         const widthMm = round2(Math.min(A.w * 0.6, (A.h * 0.7) / aspect));
-        o = { id: uid(), type: 'image', upl: u.id, name: u.name, aspect, widthMm, ...freeSpot(A) };
+        o = { id: uid(), type: 'image', upl: u.id, name: u.name, aspect, widthMm, ...spot };
         cur().objects.push(o);
       }
       placeObject(o, { select: true });
@@ -1564,11 +1583,11 @@
       const out = {};
       const checked = bridge.checkedSymbols();
       for (const s of SURFACES) {
-        const A = s.areaMm;
+        const A = zonesOf(s)[0];
         let lines = bridge.readFields(s.textFields);
         if (lines.length > s.limits.linesPerBox) lines = lines.slice(0, s.limits.linesPerBox - 1).concat(lines.slice(s.limits.linesPerBox - 1).join(' '));
         lines = lines.map(l => [...l].slice(0, s.limits.charsPerLine).join(''));
-        const objects = [newText(s, lines.join('\n'), font, { cx: A.w / 2, cy: A.h / 2 })];
+        const objects = [newText(s, lines.join('\n'), font, { cx: A.x + A.w / 2, cy: A.y + A.h / 2 })];
         out[s.key] = { objects };
       }
       // symbols ticked on the page go on the first surface, above the text
@@ -1577,8 +1596,8 @@
       for (const label of checked) {
         const sym = SYMBOLS.find(x => SYMBOL_OPTION[x.id] === label);
         if (!sym || n >= Math.min(s0.limits.symbols, bridge.symbolCap)) continue;
-        const A = s0.areaMm;
-        out[s0.key].objects.push({ id: uid(), type: 'symbol', symbol: sym.id, widthMm: round2(Math.min(sym.defaultWidthMm, A.h * 0.3)), cx: A.w / 2 + (n - (checked.length - 1) / 2) * A.w * 0.2, cy: A.h * 0.2 });
+        const Z0 = zonesOf(s0), A = Z0[Z0.length > 1 ? 1 : 0], two = Z0.length > 1;
+        out[s0.key].objects.push({ id: uid(), type: 'symbol', symbol: sym.id, widthMm: round2(Math.min(sym.defaultWidthMm, A.h * (two ? 0.7 : 0.3))), cx: A.x + A.w / 2 + (n - (checked.length - 1) / 2) * A.w * (two ? 0.35 : 0.2), cy: A.y + A.h * (two ? 0.5 : 0.2) });
         n++;
       }
       return out;
@@ -1637,8 +1656,9 @@
           const w = o.widthMm, h = o.widthMm * o.aspect;
           return { x0: o.cx - w / 2, y0: o.cy - h / 2, x1: o.cx + w / 2, y1: o.cy + h / 2 };
         });
-        files.push({ name: `${id}_${s.fileLabel}.dxf`, data: EE.toDXF(polys, area, { origin, guide, marks }) });
-        files.push({ name: `${id}_${s.fileLabel}.svg`, data: EE.toSVG(polys, area, { guide, marks }) });
+        const zones = s.zonesMm || null;
+        files.push({ name: `${id}_${s.fileLabel}.dxf`, data: EE.toDXF(polys, area, { origin, guide, marks, zones }) });
+        files.push({ name: `${id}_${s.fileLabel}.svg`, data: EE.toSVG(polys, area, { guide, marks, zones }) });
         files.push({ name: `${id}_${s.fileLabel}_preview.jpg`, data: await previewBlob(s, polys, objs) });
         const imgFiles = {};
         for (const o of objs) {
@@ -1649,7 +1669,7 @@
           files.push({ name: imgFiles[o.id], data: u.blob });
         }
         design.surfaces.push({
-          key: s.key, fileLabel: s.fileLabel, areaMm: s.areaMm,
+          key: s.key, fileLabel: s.fileLabel, areaMm: s.areaMm, zonesMm: s.zonesMm || undefined,
           objects: objs.map(o => o.type === 'text'
             ? { type: 'text', text: o.text, font: o.font, fontLabel: fontLabel(o.font), sizeMm: o.sizeMm, align: o.align, lineSpacing: o.lineSpacing, cxMm: round2(o.cx), cyMm: round2(o.cy) }
             : o.type === 'image'
@@ -1798,7 +1818,7 @@
       const fo = canvas.getActiveObject();
       if (!fo) return false;
       const A = surf().areaMm, s = nudgeStep();
-      if (dir === 'center') { fo.left = A.w / 2; fo.top = A.h / 2; }
+      if (dir === 'center') { const z = zoneAt(fo.left, fo.top); fo.left = z.x + z.w / 2; fo.top = z.y + z.h / 2; }
       else if (dir === 'left') fo.left -= s;
       else if (dir === 'right') fo.left += s;
       else if (dir === 'up') fo.top -= s;
@@ -2008,6 +2028,26 @@
     return lib;
   }
 
+  // Several engraving zones on one photo. The main zone (area + areaMm) sets
+  // the photo's scale; each extra zone (in % of the photo) is converted to mm
+  // with that scale. The surface's working frame becomes the box around all the
+  // zones, so the editor, the preview and the DXF keep one coordinate system and
+  // the zones keep their real distance from each other.
+  function applyZones(d, extra, W, H) {
+    const p = (d.area.wPct / 100 * W) / d.areaMm.w;                 // photo px per mm
+    const ox = d.area.xPct / 100 * W, oy = d.area.yPct / 100 * H;
+    const z = [{ x: 0, y: 0, w: d.areaMm.w, h: d.areaMm.h }].concat(extra
+      .filter(a => a && a.wPct > 0 && a.hPct > 0)
+      .map(a => ({ x: (a.xPct / 100 * W - ox) / p, y: (a.yPct / 100 * H - oy) / p, w: a.wPct / 100 * W / p, h: a.hPct / 100 * H / p })));
+    if (z.length < 2) return;
+    const minX = Math.min(...z.map(q => q.x)), minY = Math.min(...z.map(q => q.y));
+    const maxX = Math.max(...z.map(q => q.x + q.w)), maxY = Math.max(...z.map(q => q.y + q.h));
+    const r3 = v => Math.round(v * 1000) / 1000;
+    d.zonesMm = z.map(q => ({ x: r3(q.x - minX), y: r3(q.y - minY), w: r3(q.w), h: r3(q.h) }));
+    d.areaMm = { w: r3(maxX - minX), h: r3(maxY - minY) };
+    d.area = { xPct: (ox + minX * p) / W * 100, yPct: (oy + minY * p) / H * 100, wPct: (maxX - minX) * p / W * 100, hPct: (maxY - minY) * p / H * 100, shape: 'rect' };
+  }
+
   async function resolveSurfaces(ctx, bridge) {
     // Group the images by base name and pick the product on the page (the
     // base with the most images — normally the only one). Within it, order
@@ -2027,7 +2067,7 @@
       // Calibrated by product id: the page's background images are this
       // product's surfaces whatever they are named — take them all, by number.
       imgs = parsed.slice().sort(byIndex);
-      entries = srv.surfaces.map((s, i) => ({ lib: srvSurfaceToLib(s, i), area: s.area }));
+      entries = srv.surfaces.map((s, i) => ({ lib: srvSurfaceToLib(s, i), area: s.area, zones: Array.isArray(s.zones) ? s.zones : null }));
     } else {
       let libKeys = PRODUCTS_BY_ID[bridge.productId] || PRODUCTS[base] || (SURFACES_LIB[base] ? [base] : null);
       if (!libKeys) { console.warn('[DHEditor] no product config for "' + base + '", assuming board+knife'); libKeys = ['board', 'knife']; }
@@ -2041,6 +2081,8 @@
       const lib = libOf(entry);
       const d = Object.assign({}, lib, entry.area ? { area: entry.area } : {}, { key: lib.slot, order: ord, img: imgObj });
       d.area = d.area || autoArea(imgObj.w, imgObj.h, d.areaMm);
+      d.zonesMm = null;
+      if (entry.zones && entry.zones.length) applyZones(d, entry.zones, imgObj.w, imgObj.h);
       // Paid-upgrade surface: show the price (read live from the site) on its tab.
       if (d.gate) {
         const yes = bridge.sideOptionYesText(d.gate.nameIncludes, d.gate.yesIncludes);
@@ -2048,7 +2090,7 @@
         if (price) d.label = `${lib.label} (${price.replace(/\s/g, '')})`;
       }
       const rImg = (d.area.wPct * imgObj.w) / (d.area.hPct * imgObj.h), rMm = d.areaMm.w / d.areaMm.h;
-      if (Math.abs(rImg / rMm - 1) > 0.02) console.warn(`[DHEditor] ${lib.slot}: area ratio ${rImg.toFixed(3)} vs ${rMm.toFixed(3)} mm — the box may not sit on the engraving zone`);
+      if (!d.zonesMm && Math.abs(rImg / rMm - 1) > 0.02) console.warn(`[DHEditor] ${lib.slot}: area ratio ${rImg.toFixed(3)} vs ${rMm.toFixed(3)} mm — the box may not sit on the engraving zone`);
       out.push(d);
       usedSlots.add(lib.slot);
     };
