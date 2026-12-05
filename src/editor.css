@@ -51,12 +51,11 @@
 .dhe .dhe-stage canvas { max-width: none !important; max-height: none !important; }
 .dhe .dhe-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 600;
   background: var(--stage); text-align: center; padding: 16px; z-index: 2; }
-/* one of two alternatives (silver flask / coloured flask) is already designed */
-.dhe .dhe-lock { width: 100%; display: grid; justify-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--accent);
-  border-radius: 12px; background: var(--accent-soft); text-align: center; }
-.dhe .dhe-lock p { max-width: 34em; font-size: 16px; font-weight: 600; line-height: 1.45; }
-.dhe .dhe-stage.dhe-locked { opacity: .4; pointer-events: none; }
-.dhe .dhe-lock .dhe-row { justify-content: center; }
+/* add-ons not picked yet: a line under the tabs with a button down to the site's picker */
+.dhe .dhe-addons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px dashed var(--brand);
+  border-radius: 12px; background: var(--surface); font-size: 15px; line-height: 1.4; }
+.dhe .dhe-addons span { flex: 1 1 14em; }
+.dhe .dhe-addons .dhe-btn { min-height: 40px; }
 /* colour of the chosen item */
 .dhe .dhe-colors { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
 .dhe .dhe-colors .lbl { font-size: 14px; font-weight: 700; color: var(--muted); }

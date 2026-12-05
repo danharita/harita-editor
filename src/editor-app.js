@@ -362,10 +362,16 @@
       // The name of the choice now selected on the site ('' = none / the placeholder).
       sideOptionSelected(nameIncludes) {
         const o = this.sideOptionEl(nameIncludes); if (!o) return '';
-        const it = o.kind === 'ul' ? o.el.querySelector('li.clsLIChooseProduct.clsSelected')
+        let it = o.kind === 'ul' ? o.el.querySelector('li.clsLIChooseProduct.clsSelected')
           : (o.el.value && o.el.value !== '0' ? o.el.options[o.el.selectedIndex] : null);
+        // a radio row: the ticked radio names the choice
+        if (!it && o.kind === 'select') {
+          const r = rowOf(o.el) && rowOf(o.el).querySelector('input.elm_extra_product_radio:checked');
+          if (r) it = [...o.el.options].find(op => op.value === r.value) || null;
+        }
         return it ? choiceName(it) : '';
       },
+      sideOptionRow(nameIncludes) { const o = this.sideOptionEl(nameIncludes); return o ? rowOf(o.el) : null; },
       // Pick the paid choice (yes=true) or the free one (yes=false), like the
       // customer choosing it. Handles both the <ul> picker and a <select>.
       // `allYes` lists every paid choice the editor manages on this option (one
@@ -487,7 +493,8 @@
         // a paid extra side ("…בצד השני…"): the editor ticks it by itself when
         // that side is designed, so its row goes too (back on "עצבו בשבילי")
         for (const s of surfaces) {
-          if (!s.gate || !s.gate.nameIncludes) continue;
+          // an add-on the customer picks on the site (s.pick) keeps its row
+          if (!s.gate || !s.gate.nameIncludes || s.pick) continue;
           const o = this.sideOptionEl(s.gate.nameIncludes);
           if (o) hide(rowOf(o.el));
         }
@@ -594,6 +601,7 @@
     ${test ? '<span class="dhe-test">מצב בדיקה</span>' : ''}
   </div>
   <div class="dhe-tabs" role="tablist" data-el="tabs" aria-label="פריט"></div>
+  <div class="dhe-addons" data-el="addons" hidden><span data-el="addonsTxt"></span><button class="dhe-btn" data-el="addonsGo" type="button">לבחירה</button></div>
   <div class="dhe-stage-wrap" data-el="stageWrap">
     <div class="dhe-stage" data-el="stage">
       <img class="dhe-bg" data-el="bg" alt="">
@@ -604,10 +612,6 @@
         <button type="button" data-el="editDone" aria-label="סיום עריכת הטקסט">✓</button>
       </div>
       <div class="dhe-loading" data-el="loading">טוען את העורך…</div>
-    </div>
-    <div class="dhe-lock" data-el="lock" role="alert" hidden>
-      <p data-el="lockMsg"></p>
-      <div class="dhe-row"><button class="dhe-btn primary" data-el="lockSwitch" type="button"></button><button class="dhe-btn" data-el="lockBack" type="button"></button></div>
     </div>
     <div class="dhe-colors" data-el="colors" role="group" aria-label="צבע" hidden></div>
     <div class="dhe-readout"><span data-el="selInfo"></span></div>
@@ -695,12 +699,30 @@
     // Alternatives: the same option, another paid choice. Only one can be ordered.
     const rivals = s => (s.gate ? SURFACES.filter(x => x !== s && gateKey(x) === gateKey(s) && x.gate.yesIncludes !== s.gate.yesIncludes) : []);
     const plainLabel = s => String(s.baseLabel || s.label || '').replace(/\s*\(.*\)\s*$/, '').trim();
+    // Add-ons (s.pick: a flask for a capo, a knife for a board): the customer
+    // picks one in the site's own picker, and only then its tab shows. Tabs in
+    // use = the regular ones + the add-on picked on the site.
+    function pickedKeys() {
+      const out = new Set(SURFACES.filter(s => !s.pick).map(s => s.key));
+      for (const group of gateGroups()) {
+        if (!group.some(s => s.pick)) continue;
+        const picked = bridge.sideOptionSelected(group[0].gate.nameIncludes);
+        if (!picked) continue;
+        const hit = group.find(s => picked === s.gate.yesIncludes) || group.find(s => picked.includes(s.gate.yesIncludes));
+        if (hit) out.add(hit.key);
+      }
+      if (!out.size) out.add(SURFACES[0].key);
+      return out;
+    }
+    let shown = pickedKeys();
+    const live = s => shown.has(s.key);
+    const inUse = () => SURFACES.filter(live);
     const cur = () => state.surfaces[state.current];
     const findObj = id => cur().objects.find(o => o.id === id);
     const activeModel = () => { const fo = canvas && canvas.getActiveObject(); return fo ? findObj(fo.dhId) : null; };
     const fontLabel = id => (FONTS.find(f => f.id === id) || {}).label || id;
     const symLabel = id => (SYMBOLS.find(s => s.id === id) || {}).label || id;
-    const allObjects = () => SURFACES.flatMap(s => state.surfaces[s.key].objects);
+    const allObjects = () => inUse().flatMap(s => state.surfaces[s.key].objects);
     const textObjs = s => state.surfaces[s.key].objects.filter(o => o.type === 'text' && o.text.trim())
       .sort((a, b) => a.cy - b.cy || b.cx - a.cx);
 
@@ -956,6 +978,7 @@
     }
 
     function renderSurface() {
+      if (!shown.has(state.current)) state.current = inUse()[0].key;
       const s = surf();
       endEdit(false);
       quiet++; canvas.discardActiveObject(); canvas.clear(); quiet--;
@@ -970,24 +993,25 @@
       syncPanel(true);
     }
 
-    // An alternative tab (silver flask / coloured flask) while the other one is
-    // already designed: say that only one can be ordered, and offer to move the
-    // design here or go back. Editing is blocked until the customer picks.
+    // Colour buttons on an add-on whose choice asks for a colour, and a short
+    // line offering the add-ons not picked yet (with a button down to the picker).
     function renderChoice() {
       const s = surf();
-      const other = !surfaceHasContent(s) && rivals(s).find(surfaceHasContent);
-      E.lock.hidden = !other;
-      E.stage.classList.toggle('dhe-locked', !!other);
-      for (const b of [E.btnAddText, E.btnAddSym, E.btnAddImg]) if (b) b.disabled = !!other;
-      if (other) {
-        E.lockMsg.textContent = `אפשר להזמין רק אחד מהשניים: ${plainLabel(other)} או ${plainLabel(s)}. העיצוב שלכם נמצא כרגע על ${plainLabel(other)}.`;
-        E.lockSwitch.textContent = `להעביר את העיצוב ל${plainLabel(s)}`;
-        E.lockBack.textContent = `חזרה ל${plainLabel(other)}`;
-        E.lockSwitch.onclick = () => moveDesign(other, s);
-        E.lockBack.onclick = () => { state.current = other.key; renderSurface(); afterChange(false); };
+      const offers = gateGroups().filter(g => g.some(x => x.pick) && !g.some(live));
+      E.addons.hidden = !offers.length;
+      if (offers.length) {
+        const names = offers.flatMap(g => g.map(x => x.label));
+        E.addonsTxt.textContent = `אפשר להוסיף ${names.join(' או ')}. בוחרים למטה, והלשונית תופיע כאן.`;
+        E.addonsGo.onclick = () => {
+          const row = bridge.sideOptionRow(offers[0][0].gate.nameIncludes);
+          if (!row) return;
+          row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          const was = row.style.outline;
+          row.style.outline = '3px solid #c8a96e'; row.style.outlineOffset = '4px';
+          setTimeout(() => { row.style.outline = was; }, 2500);
+        };
       }
-      // colour choice, for a paid choice that asks for one ("זהב / כחול / …")
-      const cs = other ? [] : (s.colors || []);
+      const cs = s.colors || [];
       E.colors.hidden = !cs.length;
       if (!cs.length) { E.colors.innerHTML = ''; return; }
       const chosen = cur().color || '';
@@ -1012,9 +1036,42 @@
       const font = (textObjs(from)[0] || {}).font || lastFont || DEFAULT_FONT;
       state.surfaces[to.key].objects = moved;
       state.surfaces[from.key].objects = [newText(from, '', font, { cx: A.x + A.w / 2, cy: A.y + A.h / 2 })];
+    }
+
+    // The customer picked (or changed, or dropped) an add-on on the site. Its
+    // tab appears and opens, and the page goes back up to the editor; switching
+    // to another choice takes the design along; "no" hides the tab (its design
+    // waits there in case they pick it again).
+    function refreshPicks(jump) {
+      const next = pickedKeys();
+      const added = [...next].filter(k => !shown.has(k)), removed = [...shown].filter(k => !next.has(k));
+      if (!added.length && !removed.length) return;
+      let to = null;
+      for (const k of added) {
+        to = SURFACES.find(x => x.key === k);
+        const from = rivals(to).find(r => removed.includes(r.key) && surfaceHasContent(r));
+        if (from && !surfaceHasContent(to)) moveDesign(from, to);
+      }
+      shown = next;
+      if (to) state.current = to.key;
       renderSurface();
       afterChange(true);
-      toast(`העיצוב עבר ל${plainLabel(to)}`);
+      const open = root.isConnected && !root.hidden && root.style.display !== 'none';
+      if (jump && to && open) {
+        const r = root.getBoundingClientRect();
+        window.scrollTo({ top: Math.max(0, window.scrollY + r.top - 70), behavior: 'smooth' });
+        toast(`נוסף ${plainLabel(to)}: מעצבים אותו כאן`);
+      }
+    }
+    let pickT = null;
+    const onSiteChoice = e => {
+      if (!e.target || !e.target.closest || !e.target.closest('.clsCatalogElmExtraRow') || root.contains(e.target)) return;
+      clearTimeout(pickT);
+      pickT = setTimeout(() => refreshPicks(true), 80);
+    };
+    if (SURFACES.some(x => x.pick)) {
+      bridge.form.addEventListener('click', onSiteChoice, true);
+      bridge.form.addEventListener('change', onSiteChoice, true);
     }
 
     // The image fills the width, up to ~55% of the screen height.
@@ -1211,9 +1268,9 @@
     // ---------------------------------------------------------- panels
 
     function renderTabs() {
-      E.tabs.hidden = SURFACES.length < 2;
+      E.tabs.hidden = inUse().length < 2;
       E.tabs.innerHTML = '';
-      for (const s of SURFACES) {
+      for (const s of inUse()) {
         const b = document.createElement('button');
         b.type = 'button';
         b.setAttribute('role', 'tab');
@@ -1576,7 +1633,7 @@
     function validate() {
       const issues = [];
       let total = 0;
-      for (const s of SURFACES) {
+      for (const s of inUse()) {
         let texts = 0;
         for (const o of state.surfaces[s.key].objects) {
           if (o.type === 'symbol' || o.type === 'image') { total++; continue; }
@@ -1589,6 +1646,7 @@
         }
         if (!texts && s.requiresText) issues.push({ surf: s.key, need: true, msg: `${s.label}: חסר טקסט לחריטה.` });
         if (s.colors && !state.surfaces[s.key].color && surfaceHasContent(s)) issues.push({ surf: s.key, need: true, msg: `${plainLabel(s)}: בחרו צבע.` });
+        if (s.pick && !surfaceHasContent(s)) issues.push({ surf: s.key, need: true, msg: `${plainLabel(s)}: הוסיפו טקסט לחריטה, או בטלו את הבחירה בו למטה.` });
       }
       if (!total) issues.push({ msg: 'הוסיפו טקסט או סמל לפני השמירה.' });
       return issues;
@@ -1613,12 +1671,13 @@
     function syncToPage() {
       // A field that a designed tab writes is never cleared by an empty tab
       // sharing it (a silver flask and a coloured one feed the same field).
-      const busy = new Set(SURFACES.filter(surfaceHasContent).flatMap(s => s.textFields));
+      const designed = s => live(s) && surfaceHasContent(s);
+      const busy = new Set(SURFACES.filter(designed).flatMap(s => s.textFields));
       for (const s of SURFACES) {
-        if (surfaceHasContent(s)) bridge.writeFields(s.textFields, linesOf(s));
+        if (designed(s)) bridge.writeFields(s.textFields, linesOf(s));
         else bridge.writeFields(s.textFields.filter(n => !busy.has(n)), []);
       }
-      const first = SURFACES.map(s => textObjs(s)[0]).find(Boolean);
+      const first = inUse().map(s => textObjs(s)[0]).find(Boolean);
       if (first) bridge.selectFont(fontLabel(first.font));
       const syms = [];
       for (const o of allObjects()) {
@@ -1630,11 +1689,12 @@
       // on one option (different paid choices) decide together: the designed
       // one's choice, or the free choice when none is designed.
       for (const group of gateGroups()) {
+        if (group.some(s => s.pick)) continue;          // add-ons: the customer's own choice on the site
         const done = group.find(surfaceHasContent);
         const g = (done || group[0]).gate;
         bridge.setSideOption(g.nameIncludes, g.yesIncludes, !!done, group.map(s => s.gate.yesIncludes));
       }
-      const colored = SURFACES.find(s => s.colors && surfaceHasContent(s) && state.surfaces[s.key].color);
+      const colored = SURFACES.find(s => s.colors && designed(s) && state.surfaces[s.key].color);
       if (SURFACES.some(s => s.colors)) bridge.setColorNote(colored ? state.surfaces[colored.key].color : '');
       // Customer image -> the paid "attach image/logo" option. Only touched once
       // the editor placed an image, so a customer who picks that option on the
@@ -1652,7 +1712,7 @@
     const scheduleSync = () => { clearTimeout(syncTimer); syncTimer = setTimeout(syncToPage, 400); };
 
     const snapshot = () => JSON.stringify({ surfaces: state.surfaces, current: state.current });
-    const designSnap = () => JSON.stringify(SURFACES.map(s => state.surfaces[s.key].color ? { o: state.surfaces[s.key].objects, c: state.surfaces[s.key].color } : state.surfaces[s.key].objects));
+    const designSnap = () => JSON.stringify(inUse().map(s => state.surfaces[s.key].color ? { o: state.surfaces[s.key].objects, c: state.surfaces[s.key].color } : state.surfaces[s.key].objects));
     const isSaved = () => savedSnap !== null && savedSnap === designSnap();
 
     function updateStatus() {
@@ -1818,7 +1878,7 @@
       const guide = E.guide ? E.guide.checked : true;
       const files = [];
       const design = { schema: 1, designId: id, productId: bridge.productId, page: location.href.split('#')[0], createdAt: new Date().toISOString(), editor: VERSION, dxfOrigin: origin, surfaces: [] };
-      for (const s of SURFACES) {
+      for (const s of inUse()) {
         const { objs, polys } = surfacePolys(s);
         if (!objs.length) continue;
         const area = { w: s.areaMm.w, h: s.areaMm.h, shape: s.area.shape };
@@ -2197,7 +2257,7 @@
       textFields: Array.isArray(s.textFields) ? s.textFields : [],
       placeholder: 'knife',
     };
-    if (s.gate && s.gate.nameIncludes) lib.gate = { nameIncludes: s.gate.nameIncludes, yesIncludes: s.gate.yesIncludes || 'כן' };
+    if (s.gate && s.gate.nameIncludes) lib.gate = { nameIncludes: s.gate.nameIncludes, yesIncludes: s.gate.yesIncludes || 'כן', pick: !!s.gate.pick };
     return lib;
   }
 
@@ -2291,6 +2351,11 @@
       });
     }
     for (const s of out) s.textFields = bridge.fieldsPresent(s.textFields || []);
+    for (const s of out) {
+      if (!s.gate) continue;
+      const k = normOpt(s.gate.nameIncludes);
+      s.pick = !!s.gate.pick || out.some(x => x !== s && x.gate && normOpt(x.gate.nameIncludes) === k && x.gate.yesIncludes !== s.gate.yesIncludes);
+    }
     autoMapFields(out, bridge);
     for (const s of out) s.requiresText = s.textFields.some(bridge.isRequired);
     return out.sort((a, b) => a.order - b.order);
