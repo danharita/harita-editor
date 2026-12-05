@@ -38,7 +38,7 @@
 .dhe .dhe-status.dirty { color: var(--accent); }
 .dhe .dhe-test { font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 9px; }
 
-.dhe .dhe-tabs { display: inline-flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; justify-self: start; }
+.dhe .dhe-tabs { display: inline-flex; flex-wrap: wrap; max-width: 100%; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; justify-self: start; }
 .dhe .dhe-tabs button { min-height: 38px; padding: 0 16px; border: 0; border-radius: 9px; background: transparent; font-weight: 600; font-size: 15px; color: var(--muted); }
 .dhe .dhe-tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
 .dhe .dhe-tabs .count { font-weight: 400; color: var(--muted); }
@@ -51,6 +51,19 @@
 .dhe .dhe-stage canvas { max-width: none !important; max-height: none !important; }
 .dhe .dhe-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 600;
   background: var(--stage); text-align: center; padding: 16px; z-index: 2; }
+/* one of two alternatives (silver flask / coloured flask) is already designed */
+.dhe .dhe-lock { width: 100%; display: grid; justify-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--accent);
+  border-radius: 12px; background: var(--accent-soft); text-align: center; }
+.dhe .dhe-lock p { max-width: 34em; font-size: 16px; font-weight: 600; line-height: 1.45; }
+.dhe .dhe-stage.dhe-locked { opacity: .4; pointer-events: none; }
+.dhe .dhe-lock .dhe-row { justify-content: center; }
+/* colour of the chosen item */
+.dhe .dhe-colors { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.dhe .dhe-colors .lbl { font-size: 14px; font-weight: 700; color: var(--muted); }
+.dhe .dhe-color { min-height: 44px; padding: 0 14px 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+  display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.dhe .dhe-color i { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); flex: 0 0 auto; }
+.dhe .dhe-color[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .dhe .dhe-readout { width: 100%; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); min-height: 18px; }
 .dhe .dhe-readout strong { color: var(--ink); font-weight: 600; }
 

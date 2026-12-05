@@ -1,4 +1,4 @@
-/* Dan Harita design editor 202612051335 */
+/* Dan Harita design editor 202612051659 */
 /*
  * EngraveEngine — turns text and symbols into engraving outlines (mm),
  * and writes DXF (R12) and SVG. The same outlines drive the on-screen
@@ -619,8 +619,8 @@
 
   const EE = window.EngraveEngine;
   const SYMBOLS = window.DEMO_SYMBOLS;
-  const CSS_TEXT = '.dhe { --ground: #f6f4f0; --surface: #ffffff; --surface-2: #f7f5f1; --ink: #1d1a16; --muted: #6b645a; --line: #e0dbd2; --accent: #8f6f33; --accent-ink: #ffffff; --accent-soft: #f2eadb; --brand: #c8a96e; --danger: #b3261e; --danger-soft: #fbeae8; --stage: #e7e3dc; --focus: #2f6fd6; --ok: #1e7b3a; direction: rtl; text-align: right; color: var(--ink); font-family: inherit; font-size: 16px; line-height: 1.4; display: grid; gap: 12px; margin: 12px 0 20px; padding: 12px; background: var(--ground); border: 1px solid var(--line); border-radius: 14px; box-sizing: border-box; width: 100%; max-width: 760px; } .dhe *, .dhe *::before, .dhe *::after { box-sizing: border-box; } .dhe [hidden] { display: none !important; } .dhe button, .dhe textarea, .dhe input, .dhe output { font-family: inherit; color: inherit; margin: 0; text-transform: none; letter-spacing: normal; box-shadow: none; background-image: none; float: none; text-shadow: none; } .dhe button { cursor: pointer; line-height: 1.2; -webkit-tap-highlight-color: transparent; } .dhe :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .dhe p { margin: 0; } .dhe h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .02em; color: var(--muted); line-height: 1.3; } .dhe .dhe-btn { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; height: auto; } .dhe .dhe-btn:hover { border-color: var(--accent); } .dhe .dhe-btn:disabled { opacity: .45; cursor: default; border-color: var(--line); } .dhe .dhe-btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); } .dhe .dhe-btn.primary:hover { filter: brightness(1.06); } .dhe .dhe-btn.danger { color: var(--danger); } .dhe .dhe-btn.icon { width: 44px; padding: 0; } .dhe .dhe-btn svg { width: 20px; height: 20px; } .dhe .dhe-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .dhe .dhe-bar .grow { flex: 1; min-width: 0; } .dhe .dhe-save { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); } .dhe .dhe-save .dhe-save-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 62px; padding: 16px 20px; font-size: 18px; font-weight: 800; border-radius: 14px; box-shadow: 0 4px 16px rgba(143,111,51,.30); } .dhe .dhe-save .dhe-save-btn svg { width: 24px; height: 24px; flex: 0 0 auto; } .dhe .dhe-save-note { margin: 11px 4px 0; font-size: 13px; line-height: 1.45; color: var(--muted); text-align: center; } .dhe .dhe-status { font-size: 14px; color: var(--muted); font-weight: 600; margin-top: 8px; text-align: center; } .dhe .dhe-status.ok { color: var(--ok); } .dhe .dhe-status.dirty { color: var(--accent); } .dhe .dhe-test { font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 9px; } .dhe .dhe-tabs { display: inline-flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; justify-self: start; } .dhe .dhe-tabs button { min-height: 38px; padding: 0 16px; border: 0; border-radius: 9px; background: transparent; font-weight: 600; font-size: 15px; color: var(--muted); } .dhe .dhe-tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); } .dhe .dhe-tabs .count { font-weight: 400; color: var(--muted); } .dhe .dhe-stage-wrap { display: grid; gap: 6px; justify-items: center; } .dhe .dhe-stage { position: relative; width: 100%; background: var(--stage); border-radius: 12px; overflow: hidden; } .dhe .dhe-stage img.dhe-bg { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; display: block; margin: 0; user-select: none; -webkit-user-drag: none; pointer-events: none; border: 0; } .dhe .dhe-stage .canvas-container { position: absolute !important; inset: 0; } .dhe .dhe-stage canvas { max-width: none !important; max-height: none !important; } .dhe .dhe-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 600; background: var(--stage); text-align: center; padding: 16px; z-index: 2; } .dhe .dhe-readout { width: 100%; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); min-height: 18px; } .dhe .dhe-readout strong { color: var(--ink); font-weight: 600; } .dhe .dhe-quick { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; } .dhe .dhe-size { display: inline-flex; align-items: stretch; border: 2px solid var(--accent); border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.12); } .dhe .dhe-size button { width: 60px; min-height: 52px; border: 0; background: var(--accent-soft); color: var(--accent); font-size: 30px; font-weight: 700; line-height: 1; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dhe .dhe-size button:active { background: var(--accent); color: var(--accent-ink); } .dhe .dhe-size-label { display: inline-flex; align-items: center; justify-content: center; min-width: 96px; padding: 0 14px; font-size: 18px; font-weight: 700; color: var(--ink); } .dhe .dhe-fine { color: var(--muted); font-size: 13px; } .dhe .dhe-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; } .dhe .dhe-toolbar .grow { flex: 1; } .dhe .dhe-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 12px; } .dhe .dhe-hint { color: var(--muted); font-size: 15px; } .dhe .dhe-edit { position: absolute; top: 6px; left: 6px; right: 6px; z-index: 6; display: flex; gap: 6px; align-items: flex-start; } .dhe .dhe-edit textarea { flex: 1; min-width: 0; min-height: 46px; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 10px; background: rgba(255, 255, 255, 0.95); color: #1d1a16; padding: 9px 12px; font-size: 18px; line-height: 1.35; resize: none; overflow: auto; unicode-bidi: plaintext; text-align: center; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); } .dhe .dhe-edit textarea:focus { outline: none; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22), 0 0 0 3px var(--accent-soft); } .dhe .dhe-edit textarea::placeholder { color: #8d857a; } .dhe .dhe-edit button { width: 46px; min-height: 46px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-size: 20px; font-weight: 700; padding: 0; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); } .dhe .dhe-fonts { display: grid; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; } .dhe .dhe-fonts::-webkit-scrollbar { display: none; } .dhe .dhe-fonts.dhe-dragging { cursor: grabbing; } .dhe .dhe-fonts.dhe-dragging .dhe-chip { pointer-events: none; } /* gentle, always-visible scrollbar under the fonts (shows there are more) */ .dhe .dhe-fontscroll { position: relative; height: 4px; border-radius: 999px; background: var(--accent-soft); margin: 6px 6px 0; } .dhe .dhe-fontscroll-thumb { position: absolute; top: 0; height: 100%; min-width: 20%; border-radius: 999px; background: var(--accent); opacity: .5; cursor: grab; touch-action: none; } .dhe .dhe-fontscroll-thumb:active { cursor: grabbing; opacity: .75; } .dhe .dhe-font-row { display: flex; gap: 8px; width: max-content; } .dhe .dhe-chip { flex: 0 0 96px; min-height: 52px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); padding: 5px 8px; display: grid; gap: 1px; text-align: center; cursor: pointer; } .dhe .dhe-chip .sample { font-size: 18px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; } .dhe .dhe-chip .name { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .dhe .dhe-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); } .dhe .dhe-chip.warn .name { color: var(--danger); } .dhe .dhe-chip.loading { opacity: .55; } .dhe .dhe-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; } .dhe .dhe-stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); } .dhe .dhe-stepper button { width: 44px; min-height: 42px; border: 0; background: var(--surface-2); font-size: 20px; font-weight: 700; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dhe .dhe-stepper button:active { background: var(--accent-soft); } .dhe .dhe-stepper output { min-width: 128px; text-align: center; font-size: 14px; padding: 0 6px; } .dhe .dhe-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; } .dhe .dhe-seg button { min-height: 42px; padding: 0 12px; border: 0; background: var(--surface-2); font-weight: 600; font-size: 14px; } .dhe .dhe-seg button + button { border-inline-start: 1px solid var(--line); } .dhe .dhe-seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); } .dhe .dhe-symbols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .dhe .dhe-sym { border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); padding: 10px 6px 6px; display: grid; gap: 4px; justify-items: center; font-size: 13px; color: var(--muted); } .dhe .dhe-sym svg { width: 44px; height: 38px; color: var(--ink); } .dhe .dhe-sym:hover { border-color: var(--accent); } .dhe .dhe-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .dhe .dhe-nudge-label { font-size: 13px; font-weight: 600; color: var(--muted); margin-inline-end: 4px; } .dhe .dhe-nudge button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); display: inline-grid; place-items: center; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dhe .dhe-nudge button.wide { width: auto; padding: 0 14px; font-weight: 600; font-size: 14px; } .dhe .dhe-nudge button svg { width: 20px; height: 20px; } .dhe .dhe-nudge button:active { background: var(--accent-soft); border-color: var(--accent); } .dhe .dhe-issues { padding: 10px 14px; background: var(--danger-soft); color: var(--danger); border-radius: 10px; display: grid; gap: 4px; font-size: 14px; font-weight: 600; } .dhe details.dhe-settings { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; } .dhe details.dhe-settings summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; font-size: 15px; } .dhe details.dhe-settings .body { display: grid; gap: 10px; padding-bottom: 14px; font-size: 15px; } .dhe details.dhe-settings label { display: flex; gap: 8px; align-items: center; font-weight: 400; margin: 0; } .dhe details.dhe-settings input { width: 18px; height: 18px; accent-color: var(--accent); } .dhe .dhe-toast { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); margin: 0 auto; max-width: 520px; background: var(--ink); color: #fff; border-radius: 12px; padding: 12px 16px; font-weight: 600; font-size: 15px; box-shadow: 0 6px 24px rgba(0,0,0,.25); transition: opacity .2s, transform .2s; z-index: 2147483000; opacity: 0; transform: translateY(8px); pointer-events: none; text-align: center; } .dhe .dhe-toast.show { opacity: 1; transform: none; } @media (prefers-reduced-motion: reduce) { .dhe .dhe-toast { transition: none; } } @media (max-width: 420px) { .dhe { padding: 10px; } .dhe .dhe-stepper output { min-width: 108px; } .dhe .dhe-bar .dhe-btn { padding: 0 12px; } } ';
-  const VERSION = '202612051335';
+  const CSS_TEXT = '.dhe { --ground: #f6f4f0; --surface: #ffffff; --surface-2: #f7f5f1; --ink: #1d1a16; --muted: #6b645a; --line: #e0dbd2; --accent: #8f6f33; --accent-ink: #ffffff; --accent-soft: #f2eadb; --brand: #c8a96e; --danger: #b3261e; --danger-soft: #fbeae8; --stage: #e7e3dc; --focus: #2f6fd6; --ok: #1e7b3a; direction: rtl; text-align: right; color: var(--ink); font-family: inherit; font-size: 16px; line-height: 1.4; display: grid; gap: 12px; margin: 12px 0 20px; padding: 12px; background: var(--ground); border: 1px solid var(--line); border-radius: 14px; box-sizing: border-box; width: 100%; max-width: 760px; } .dhe *, .dhe *::before, .dhe *::after { box-sizing: border-box; } .dhe [hidden] { display: none !important; } .dhe button, .dhe textarea, .dhe input, .dhe output { font-family: inherit; color: inherit; margin: 0; text-transform: none; letter-spacing: normal; box-shadow: none; background-image: none; float: none; text-shadow: none; } .dhe button { cursor: pointer; line-height: 1.2; -webkit-tap-highlight-color: transparent; } .dhe :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .dhe p { margin: 0; } .dhe h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .02em; color: var(--muted); line-height: 1.3; } .dhe .dhe-btn { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; height: auto; } .dhe .dhe-btn:hover { border-color: var(--accent); } .dhe .dhe-btn:disabled { opacity: .45; cursor: default; border-color: var(--line); } .dhe .dhe-btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); } .dhe .dhe-btn.primary:hover { filter: brightness(1.06); } .dhe .dhe-btn.danger { color: var(--danger); } .dhe .dhe-btn.icon { width: 44px; padding: 0; } .dhe .dhe-btn svg { width: 20px; height: 20px; } .dhe .dhe-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .dhe .dhe-bar .grow { flex: 1; min-width: 0; } .dhe .dhe-save { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); } .dhe .dhe-save .dhe-save-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 62px; padding: 16px 20px; font-size: 18px; font-weight: 800; border-radius: 14px; box-shadow: 0 4px 16px rgba(143,111,51,.30); } .dhe .dhe-save .dhe-save-btn svg { width: 24px; height: 24px; flex: 0 0 auto; } .dhe .dhe-save-note { margin: 11px 4px 0; font-size: 13px; line-height: 1.45; color: var(--muted); text-align: center; } .dhe .dhe-status { font-size: 14px; color: var(--muted); font-weight: 600; margin-top: 8px; text-align: center; } .dhe .dhe-status.ok { color: var(--ok); } .dhe .dhe-status.dirty { color: var(--accent); } .dhe .dhe-test { font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 9px; } .dhe .dhe-tabs { display: inline-flex; flex-wrap: wrap; max-width: 100%; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; justify-self: start; } .dhe .dhe-tabs button { min-height: 38px; padding: 0 16px; border: 0; border-radius: 9px; background: transparent; font-weight: 600; font-size: 15px; color: var(--muted); } .dhe .dhe-tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); } .dhe .dhe-tabs .count { font-weight: 400; color: var(--muted); } .dhe .dhe-stage-wrap { display: grid; gap: 6px; justify-items: center; } .dhe .dhe-stage { position: relative; width: 100%; background: var(--stage); border-radius: 12px; overflow: hidden; } .dhe .dhe-stage img.dhe-bg { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; display: block; margin: 0; user-select: none; -webkit-user-drag: none; pointer-events: none; border: 0; } .dhe .dhe-stage .canvas-container { position: absolute !important; inset: 0; } .dhe .dhe-stage canvas { max-width: none !important; max-height: none !important; } .dhe .dhe-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 600; background: var(--stage); text-align: center; padding: 16px; z-index: 2; } /* one of two alternatives (silver flask / coloured flask) is already designed */ .dhe .dhe-lock { width: 100%; display: grid; justify-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--accent); border-radius: 12px; background: var(--accent-soft); text-align: center; } .dhe .dhe-lock p { max-width: 34em; font-size: 16px; font-weight: 600; line-height: 1.45; } .dhe .dhe-stage.dhe-locked { opacity: .4; pointer-events: none; } .dhe .dhe-lock .dhe-row { justify-content: center; } /* colour of the chosen item */ .dhe .dhe-colors { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; } .dhe .dhe-colors .lbl { font-size: 14px; font-weight: 700; color: var(--muted); } .dhe .dhe-color { min-height: 44px; padding: 0 14px 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; } .dhe .dhe-color i { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); flex: 0 0 auto; } .dhe .dhe-color[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); } .dhe .dhe-readout { width: 100%; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); min-height: 18px; } .dhe .dhe-readout strong { color: var(--ink); font-weight: 600; } .dhe .dhe-quick { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; } .dhe .dhe-size { display: inline-flex; align-items: stretch; border: 2px solid var(--accent); border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.12); } .dhe .dhe-size button { width: 60px; min-height: 52px; border: 0; background: var(--accent-soft); color: var(--accent); font-size: 30px; font-weight: 700; line-height: 1; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dhe .dhe-size button:active { background: var(--accent); color: var(--accent-ink); } .dhe .dhe-size-label { display: inline-flex; align-items: center; justify-content: center; min-width: 96px; padding: 0 14px; font-size: 18px; font-weight: 700; color: var(--ink); } .dhe .dhe-fine { color: var(--muted); font-size: 13px; } .dhe .dhe-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; } .dhe .dhe-toolbar .grow { flex: 1; } .dhe .dhe-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 12px; } .dhe .dhe-hint { color: var(--muted); font-size: 15px; } .dhe .dhe-edit { position: absolute; top: 6px; left: 6px; right: 6px; z-index: 6; display: flex; gap: 6px; align-items: flex-start; } .dhe .dhe-edit textarea { flex: 1; min-width: 0; min-height: 46px; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 10px; background: rgba(255, 255, 255, 0.95); color: #1d1a16; padding: 9px 12px; font-size: 18px; line-height: 1.35; resize: none; overflow: auto; unicode-bidi: plaintext; text-align: center; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); } .dhe .dhe-edit textarea:focus { outline: none; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22), 0 0 0 3px var(--accent-soft); } .dhe .dhe-edit textarea::placeholder { color: #8d857a; } .dhe .dhe-edit button { width: 46px; min-height: 46px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-size: 20px; font-weight: 700; padding: 0; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); } .dhe .dhe-fonts { display: grid; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; } .dhe .dhe-fonts::-webkit-scrollbar { display: none; } .dhe .dhe-fonts.dhe-dragging { cursor: grabbing; } .dhe .dhe-fonts.dhe-dragging .dhe-chip { pointer-events: none; } /* gentle, always-visible scrollbar under the fonts (shows there are more) */ .dhe .dhe-fontscroll { position: relative; height: 4px; border-radius: 999px; background: var(--accent-soft); margin: 6px 6px 0; } .dhe .dhe-fontscroll-thumb { position: absolute; top: 0; height: 100%; min-width: 20%; border-radius: 999px; background: var(--accent); opacity: .5; cursor: grab; touch-action: none; } .dhe .dhe-fontscroll-thumb:active { cursor: grabbing; opacity: .75; } .dhe .dhe-font-row { display: flex; gap: 8px; width: max-content; } .dhe .dhe-chip { flex: 0 0 96px; min-height: 52px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); padding: 5px 8px; display: grid; gap: 1px; text-align: center; cursor: pointer; } .dhe .dhe-chip .sample { font-size: 18px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; } .dhe .dhe-chip .name { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .dhe .dhe-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); } .dhe .dhe-chip.warn .name { color: var(--danger); } .dhe .dhe-chip.loading { opacity: .55; } .dhe .dhe-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; } .dhe .dhe-stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); } .dhe .dhe-stepper button { width: 44px; min-height: 42px; border: 0; background: var(--surface-2); font-size: 20px; font-weight: 700; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dhe .dhe-stepper button:active { background: var(--accent-soft); } .dhe .dhe-stepper output { min-width: 128px; text-align: center; font-size: 14px; padding: 0 6px; } .dhe .dhe-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; } .dhe .dhe-seg button { min-height: 42px; padding: 0 12px; border: 0; background: var(--surface-2); font-weight: 600; font-size: 14px; } .dhe .dhe-seg button + button { border-inline-start: 1px solid var(--line); } .dhe .dhe-seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); } .dhe .dhe-symbols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .dhe .dhe-sym { border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); padding: 10px 6px 6px; display: grid; gap: 4px; justify-items: center; font-size: 13px; color: var(--muted); } .dhe .dhe-sym svg { width: 44px; height: 38px; color: var(--ink); } .dhe .dhe-sym:hover { border-color: var(--accent); } .dhe .dhe-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .dhe .dhe-nudge-label { font-size: 13px; font-weight: 600; color: var(--muted); margin-inline-end: 4px; } .dhe .dhe-nudge button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); display: inline-grid; place-items: center; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dhe .dhe-nudge button.wide { width: auto; padding: 0 14px; font-weight: 600; font-size: 14px; } .dhe .dhe-nudge button svg { width: 20px; height: 20px; } .dhe .dhe-nudge button:active { background: var(--accent-soft); border-color: var(--accent); } .dhe .dhe-issues { padding: 10px 14px; background: var(--danger-soft); color: var(--danger); border-radius: 10px; display: grid; gap: 4px; font-size: 14px; font-weight: 600; } .dhe details.dhe-settings { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; } .dhe details.dhe-settings summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; font-size: 15px; } .dhe details.dhe-settings .body { display: grid; gap: 10px; padding-bottom: 14px; font-size: 15px; } .dhe details.dhe-settings label { display: flex; gap: 8px; align-items: center; font-weight: 400; margin: 0; } .dhe details.dhe-settings input { width: 18px; height: 18px; accent-color: var(--accent); } .dhe .dhe-toast { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); margin: 0 auto; max-width: 520px; background: var(--ink); color: #fff; border-radius: 12px; padding: 12px 16px; font-weight: 600; font-size: 15px; box-shadow: 0 6px 24px rgba(0,0,0,.25); transition: opacity .2s, transform .2s; z-index: 2147483000; opacity: 0; transform: translateY(8px); pointer-events: none; text-align: center; } .dhe .dhe-toast.show { opacity: 1; transform: none; } @media (prefers-reduced-motion: reduce) { .dhe .dhe-toast { transition: none; } } @media (max-width: 420px) { .dhe { padding: 10px; } .dhe .dhe-stepper output { min-width: 108px; } .dhe .dhe-bar .dhe-btn { padding: 0 12px; } } ';
+  const VERSION = '202612051659';
 
   // ------------------------------------------------------------------ config
 
@@ -770,6 +770,27 @@
   const round2 = v => Math.round(v * 100) / 100;
   const escHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const cssEsc = s => (window.CSS && CSS.escape) ? CSS.escape(s) : String(s).replace(/["\\]/g, '\\$&');
+  // A site option is found by part of its name; "בצד השני" and "בצד שני" mean the same.
+  const normOpt = t => String(t || '').replace(/השני/g, 'שני').replace(/\s+/g, ' ').trim();
+  // One choice of a site option (an <li> of a picker or an <option>): its name
+  // and price. 2all's picture pickers keep the name in an attribute and show
+  // only the price ("49₪+"), so the text alone can't be matched.
+  function choiceName(x) {
+    const a = x.getAttribute && x.getAttribute('textselectedproperty');
+    if (a && a.trim()) return a.replace(/\s+/g, ' ').trim();
+    const img = x.querySelector && x.querySelector('img[title]');
+    if (img && img.title.trim()) return img.title.replace(/\s+/g, ' ').trim();
+    return String(x.textContent || '').replace(/\s*-\s*תוספת למחיר:.*$/, '').replace(/\s+/g, ' ').trim();
+  }
+  function choicePrice(x) {
+    const p = parseFloat(x.getAttribute && x.getAttribute('data_price'));
+    if (p > 0) return p;
+    const m = /₪\s?(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s?₪/.exec(x.textContent || '');
+    return m ? +(m[1] || m[2]) : 0;
+  }
+  const matchChoice = (x, y) => choiceName(x).includes(y) || String(x.textContent || '').includes(y);
+  // exact name first, so "כסף" never lands on a longer choice that merely contains it
+  const pickChoice = (items, y) => items.find(x => choiceName(x) === y) || items.find(x => matchChoice(x, y));
 
   // "test-1" -> { base:'test', index:1 }. No trailing number means index 1.
   // A bare number ("engrave-bg-1" -> key "1") and the short "BG"/"BG2" tags
@@ -923,46 +944,61 @@
       // (or, as a fallback, the row's visible label), since the exact wording
       // lives on the site. `yesIncludes` identifies the paid choice.
       sideOptionEl(nameIncludes) {
-        // "בצד השני" and "בצד שני" mean the same; product names use both
-        const norm = t => String(t || '').replace(/השני/g, 'שני').replace(/\s+/g, ' ').trim();
-        const want = norm(nameIncludes);
-        const hit = (el) => el && norm(el.getAttribute('property_name')).includes(want);
+        const want = normOpt(nameIncludes);
+        const hit = (el) => el && normOpt(el.getAttribute('property_name')).includes(want);
         const ul = [...form.querySelectorAll('ul.clsUlChooseProduct')].find(hit);
         if (ul) return { kind: 'ul', el: ul };
         const sel = [...form.querySelectorAll('select.clsSelectChooseProduct')].find(hit);
         if (sel) return { kind: 'select', el: sel };
         // Fallback: match by the row's visible label text.
-        const row = [...form.querySelectorAll('.clsCatalogElmExtraRow')].find(r => norm(r.textContent).includes(want));
+        const row = [...form.querySelectorAll('.clsCatalogElmExtraRow')].find(r => normOpt(r.textContent).includes(want));
         if (row) {
           const u = row.querySelector('ul.clsUlChooseProduct'); if (u) return { kind: 'ul', el: u };
           const s = row.querySelector('select.clsSelectChooseProduct'); if (s) return { kind: 'select', el: s };
         }
         return null;
       },
-      sideOptionYesText(nameIncludes, yesIncludes) {
+      sideOptionItems(o) { return o.kind === 'ul' ? [...o.el.querySelectorAll('li.clsLIChooseProduct')] : [...o.el.options]; },
+      // The paid choice itself: { name, price } (price 0 when the site shows none).
+      sideOptionChoice(nameIncludes, yesIncludes) {
         const o = this.sideOptionEl(nameIncludes); if (!o) return null;
-        const items = o.kind === 'ul' ? [...o.el.querySelectorAll('li.clsLIChooseProduct')] : [...o.el.options];
-        const it = items.find(x => (x.textContent || '').includes(yesIncludes));
-        return it ? (it.textContent || '').replace(/\s+/g, ' ').trim() : null;
+        const it = pickChoice(this.sideOptionItems(o), yesIncludes);
+        return it ? { name: choiceName(it), price: choicePrice(it) } : null;
+      },
+      sideOptionYesText(nameIncludes, yesIncludes) {
+        const c = this.sideOptionChoice(nameIncludes, yesIncludes);
+        return c ? (c.price ? `${c.name} ₪${c.price}` : c.name) : null;
+      },
+      // The name of the choice now selected on the site ('' = none / the placeholder).
+      sideOptionSelected(nameIncludes) {
+        const o = this.sideOptionEl(nameIncludes); if (!o) return '';
+        const it = o.kind === 'ul' ? o.el.querySelector('li.clsLIChooseProduct.clsSelected')
+          : (o.el.value && o.el.value !== '0' ? o.el.options[o.el.selectedIndex] : null);
+        return it ? choiceName(it) : '';
       },
       // Pick the paid choice (yes=true) or the free one (yes=false), like the
       // customer choosing it. Handles both the <ul> picker and a <select>.
-      setSideOption(nameIncludes, yesIncludes, yes) {
+      // `allYes` lists every paid choice the editor manages on this option (one
+      // option can feed several tabs, e.g. a silver flask or a coloured one), so
+      // "off" never lands on another paid choice: it takes a free one ("לא…").
+      setSideOption(nameIncludes, yesIncludes, yes, allYes) {
         const o = this.sideOptionEl(nameIncludes); if (!o) return false;
-        const isYes = x => (x.textContent || '').includes(yesIncludes);
-        if (o.kind === 'ul') {
-          const lis = [...o.el.querySelectorAll('li.clsLIChooseProduct')];
-          const t = yes ? lis.find(isYes) : lis.find(li => !isYes(li));
-          if (t && !t.classList.contains('clsSelected')) t.click();
-          return !!t;
+        const items = this.sideOptionItems(o);
+        const ys = allYes && allYes.length ? allYes : [yesIncludes];
+        const blank = x => o.kind === 'select' && (!x.value || x.value === '0');
+        let t;
+        if (yes) t = pickChoice(items, yesIncludes);
+        else {
+          const free = items.filter(x => !blank(x) && !ys.some(y => matchChoice(x, y)) && choicePrice(x) === 0);
+          t = free.find(x => /לא/.test(choiceName(x))) || free[0];
+          // "off" with no free choice listed (e.g. the logo upgrade): back to the
+          // empty "--- … ---" placeholder.
+          if (!t && o.kind === 'select') t = items.find(blank);
         }
-        const opts = [...o.el.options];
-        // "off" with no free choice listed (e.g. the logo upgrade): back to the
-        // empty "--- … ---" placeholder.
-        const t = yes ? opts.find(isYes)
-          : (opts.find(op => !isYes(op) && op.value && op.value !== '0') || opts.find(op => !op.value || op.value === '0'));
-        if (t && o.el.value !== t.value) { o.el.value = t.value; fire(o.el); }
-        return !!t;
+        if (!t) return false;
+        if (o.kind === 'ul') { if (!t.classList.contains('clsSelected')) t.click(); }
+        else if (o.el.value !== t.value) { o.el.value = t.value; fire(o.el); }
+        return true;
       },
       // The paid "attach an image / logo" option, if the product has one:
       // { name, yes, price } — yes = the exact text of its priced choice.
@@ -1019,6 +1055,24 @@
           const opts = [`[${tag} ${meta.code}: ${meta.view || ''}]`, `[${tag} ${meta.code}]`];
           for (const m of opts) { const c = (base ? base + ' ' : '') + m; if (!max || c.length <= max) { v = c; break; } }
         }
+        if (notes.value !== v) { notes.value = v; fire(notes); }
+        return true;
+      },
+
+      // "[צבע נבחר: כחול]" in the notes field, for a choice that asks the
+      // customer to write the colour there. Sits before the design marker; the
+      // customer's own notes stay as they are.
+      setColorNote(text) {
+        const notes = [...form.querySelectorAll('input.clsTextChooseProduct, textarea.clsTextChooseProduct')]
+          .find(i => (i.getAttribute('property_name') || '').trim().indexOf('הערות') === 0);
+        if (!notes) return false;
+        const MARK_RE = /\s*\[עיצוב[^\]]*\]\s*$/, TAG_RE = /\s*\[צבע נבחר:[^\]]*\]/g;
+        const mark = (notes.value.match(MARK_RE) || [''])[0].trim();
+        const base = notes.value.replace(MARK_RE, '').replace(TAG_RE, '').trim();
+        const max = parseInt(notes.getAttribute('maxlength'), 10) || 0;
+        const parts = [base, text ? `[צבע נבחר: ${text}]` : '', mark].filter(Boolean);
+        let v = parts.join(' ');
+        if (max && v.length > max) v = [base, mark].filter(Boolean).join(' ');
         if (notes.value !== v) { notes.value = v; fire(notes); }
         return true;
       },
@@ -1161,6 +1215,11 @@
       </div>
       <div class="dhe-loading" data-el="loading">טוען את העורך…</div>
     </div>
+    <div class="dhe-lock" data-el="lock" role="alert" hidden>
+      <p data-el="lockMsg"></p>
+      <div class="dhe-row"><button class="dhe-btn primary" data-el="lockSwitch" type="button"></button><button class="dhe-btn" data-el="lockBack" type="button"></button></div>
+    </div>
+    <div class="dhe-colors" data-el="colors" role="group" aria-label="צבע" hidden></div>
     <div class="dhe-readout"><span data-el="selInfo"></span></div>
     <div class="dhe-quick" data-el="quick" hidden>
       ${sizeControl()}
@@ -1236,6 +1295,16 @@
     let badIds = new Set();
 
     const surf = () => SURFACES.find(s => s.key === state.current);
+    // Paid tabs fed by one site option: one group per option.
+    const gateKey = s => (s.gate ? normOpt(s.gate.nameIncludes) : null);
+    function gateGroups() {
+      const m = new Map();
+      for (const s of SURFACES) { const k = gateKey(s); if (k) { if (!m.has(k)) m.set(k, []); m.get(k).push(s); } }
+      return [...m.values()];
+    }
+    // Alternatives: the same option, another paid choice. Only one can be ordered.
+    const rivals = s => (s.gate ? SURFACES.filter(x => x !== s && gateKey(x) === gateKey(s) && x.gate.yesIncludes !== s.gate.yesIncludes) : []);
+    const plainLabel = s => String(s.baseLabel || s.label || '').replace(/\s*\(.*\)\s*$/, '').trim();
     const cur = () => state.surfaces[state.current];
     const findObj = id => cur().objects.find(o => o.id === id);
     const activeModel = () => { const fo = canvas && canvas.getActiveObject(); return fo ? findObj(fo.dhId) : null; };
@@ -1507,7 +1576,55 @@
       fitStage();
       for (const o of cur().objects) placeObject(o);
       renderTabs();
+      renderChoice();
       syncPanel(true);
+    }
+
+    // An alternative tab (silver flask / coloured flask) while the other one is
+    // already designed: say that only one can be ordered, and offer to move the
+    // design here or go back. Editing is blocked until the customer picks.
+    function renderChoice() {
+      const s = surf();
+      const other = !surfaceHasContent(s) && rivals(s).find(surfaceHasContent);
+      E.lock.hidden = !other;
+      E.stage.classList.toggle('dhe-locked', !!other);
+      for (const b of [E.btnAddText, E.btnAddSym, E.btnAddImg]) if (b) b.disabled = !!other;
+      if (other) {
+        E.lockMsg.textContent = `אפשר להזמין רק אחד מהשניים: ${plainLabel(other)} או ${plainLabel(s)}. העיצוב שלכם נמצא כרגע על ${plainLabel(other)}.`;
+        E.lockSwitch.textContent = `להעביר את העיצוב ל${plainLabel(s)}`;
+        E.lockBack.textContent = `חזרה ל${plainLabel(other)}`;
+        E.lockSwitch.onclick = () => moveDesign(other, s);
+        E.lockBack.onclick = () => { state.current = other.key; renderSurface(); afterChange(false); };
+      }
+      // colour choice, for a paid choice that asks for one ("זהב / כחול / …")
+      const cs = other ? [] : (s.colors || []);
+      E.colors.hidden = !cs.length;
+      if (!cs.length) { E.colors.innerHTML = ''; return; }
+      const chosen = cur().color || '';
+      E.colors.innerHTML = '<span class="lbl">צבע:</span>' + cs.map(c =>
+        `<button type="button" class="dhe-color" data-color="${escHtml(c)}" aria-pressed="${c === chosen}"><i style="background:${swatchOf(c)}"></i>${escHtml(c)}</button>`).join('');
+    }
+    const SWATCH = [[/זהב/, '#c9a23a'], [/כחול/, '#2c5ea8'], [/אדום/, '#b8282e'], [/כסו?ף/, '#b9bec4'], [/שחור/, '#232323'], [/ירוק/, '#2e7d4f'], [/ורוד/, '#e48aa6'], [/סגול/, '#6a4c9c'], [/לבן/, '#f4f4f4'], [/כתום/, '#e07b24']];
+    const swatchOf = c => (SWATCH.find(([re]) => re.test(c)) || [0, '#9a958c'])[1];
+
+    // The design moves to the alternative tab, kept in proportion to its area;
+    // the tab it came from goes back to an empty text box.
+    function moveDesign(from, to) {
+      const A = zonesOf(from)[0], B = zonesOf(to)[0];
+      const k2 = Math.min(1, B.w / A.w, B.h / A.h);
+      const moved = state.surfaces[from.key].objects.map(o => {
+        const n = Object.assign({}, o, { id: uid(), cx: B.x + (o.cx - A.x) * (B.w / A.w), cy: B.y + (o.cy - A.y) * (B.h / A.h) });
+        if (k2 < 1) {
+          if (n.type === 'text') { n.sizeMm = round2(n.sizeMm * k2); n.prefSizeMm = n.sizeMm; } else if (n.widthMm) n.widthMm = round2(n.widthMm * k2);
+        }
+        return n;
+      });
+      const font = (textObjs(from)[0] || {}).font || lastFont || DEFAULT_FONT;
+      state.surfaces[to.key].objects = moved;
+      state.surfaces[from.key].objects = [newText(from, '', font, { cx: A.x + A.w / 2, cy: A.y + A.h / 2 })];
+      renderSurface();
+      afterChange(true);
+      toast(`העיצוב עבר ל${plainLabel(to)}`);
     }
 
     // The image fills the width, up to ~55% of the screen height.
@@ -1723,6 +1840,13 @@
         E.tabs.appendChild(b);
       }
     }
+
+    E.colors.addEventListener('click', e => {
+      const b = e.target.closest('[data-color]'); if (!b) return;
+      cur().color = b.dataset.color;
+      renderChoice();
+      afterChange(true);
+    });
 
     function buildFontChips(o) {
       E.fontChips.innerHTML = '';
@@ -2074,6 +2198,7 @@
           if (lay.letterHeightMm < s.minLetterMm) issues.push({ id: o.id, surf: s.key, msg: `${s.label}: "${short}" קטן מדי לחריטה. גובה האות ${fmt(lay.letterHeightMm)} מ״מ, והמינימום הוא ${s.minLetterMm} מ״מ.` });
         }
         if (!texts && s.requiresText) issues.push({ surf: s.key, need: true, msg: `${s.label}: חסר טקסט לחריטה.` });
+        if (s.colors && !state.surfaces[s.key].color && surfaceHasContent(s)) issues.push({ surf: s.key, need: true, msg: `${plainLabel(s)}: בחרו צבע.` });
       }
       if (!total) issues.push({ msg: 'הוסיפו טקסט או סמל לפני השמירה.' });
       return issues;
@@ -2096,7 +2221,13 @@
     }
 
     function syncToPage() {
-      for (const s of SURFACES) bridge.writeFields(s.textFields, linesOf(s));
+      // A field that a designed tab writes is never cleared by an empty tab
+      // sharing it (a silver flask and a coloured one feed the same field).
+      const busy = new Set(SURFACES.filter(surfaceHasContent).flatMap(s => s.textFields));
+      for (const s of SURFACES) {
+        if (surfaceHasContent(s)) bridge.writeFields(s.textFields, linesOf(s));
+        else bridge.writeFields(s.textFields.filter(n => !busy.has(n)), []);
+      }
       const first = SURFACES.map(s => textObjs(s)[0]).find(Boolean);
       if (first) bridge.selectFont(fontLabel(first.font));
       const syms = [];
@@ -2105,10 +2236,16 @@
         if (opt && !syms.includes(opt)) syms.push(opt);
       }
       bridge.setSymbols(syms.slice(0, bridge.symbolCap));
-      // Paid extra sides: the site option is ticked iff that side was engraved.
-      for (const s of SURFACES) {
-        if (s.gate) bridge.setSideOption(s.gate.nameIncludes, s.gate.yesIncludes, surfaceHasContent(s));
+      // Paid extras: the site option is ticked iff that tab was engraved. Tabs
+      // on one option (different paid choices) decide together: the designed
+      // one's choice, or the free choice when none is designed.
+      for (const group of gateGroups()) {
+        const done = group.find(surfaceHasContent);
+        const g = (done || group[0]).gate;
+        bridge.setSideOption(g.nameIncludes, g.yesIncludes, !!done, group.map(s => s.gate.yesIncludes));
       }
+      const colored = SURFACES.find(s => s.colors && surfaceHasContent(s) && state.surfaces[s.key].color);
+      if (SURFACES.some(s => s.colors)) bridge.setColorNote(colored ? state.surfaces[colored.key].color : '');
       // Customer image -> the paid "attach image/logo" option. Only touched once
       // the editor placed an image, so a customer who picks that option on the
       // site by hand (to upload at checkout) is left alone.
@@ -2125,7 +2262,7 @@
     const scheduleSync = () => { clearTimeout(syncTimer); syncTimer = setTimeout(syncToPage, 400); };
 
     const snapshot = () => JSON.stringify({ surfaces: state.surfaces, current: state.current });
-    const designSnap = () => JSON.stringify(SURFACES.map(s => state.surfaces[s.key].objects));
+    const designSnap = () => JSON.stringify(SURFACES.map(s => state.surfaces[s.key].color ? { o: state.surfaces[s.key].objects, c: state.surfaces[s.key].color } : state.surfaces[s.key].objects));
     const isSaved = () => savedSnap !== null && savedSnap === designSnap();
 
     function updateStatus() {
@@ -2220,9 +2357,15 @@
       lastFont = font;
       const out = {};
       const checked = bridge.checkedSymbols();
+      const owner = new Map();
+      for (const group of gateGroups()) {
+        const picked = bridge.sideOptionSelected(group[0].gate.nameIncludes);
+        owner.set(group, group.find(s => picked && picked.includes(s.gate.yesIncludes)) || group[0]);
+      }
+      const startsEmpty = s => [...owner].some(([g, o]) => g.includes(s) && o !== s && rivals(s).length);
       for (const s of SURFACES) {
         const A = zonesOf(s)[0];
-        let lines = bridge.readFields(s.textFields);
+        let lines = startsEmpty(s) ? [] : bridge.readFields(s.textFields);
         if (lines.length > s.limits.linesPerBox) lines = lines.slice(0, s.limits.linesPerBox - 1).concat(lines.slice(s.limits.linesPerBox - 1).join(' '));
         lines = lines.map(l => [...l].slice(0, s.limits.charsPerLine).join(''));
         const objects = [newText(s, lines.join('\n'), font, { cx: A.x + A.w / 2, cy: A.y + A.h / 2 })];
@@ -2308,6 +2451,7 @@
         }
         design.surfaces.push({
           key: s.key, fileLabel: s.fileLabel, areaMm: s.areaMm, zonesMm: s.zonesMm || undefined,
+          label: plainLabel(s), color: state.surfaces[s.key].color || undefined,
           objects: objs.map(o => o.type === 'text'
             ? { type: 'text', text: o.text, font: o.font, fontLabel: fontLabel(o.font), sizeMm: o.sizeMm, align: o.align, lineSpacing: o.lineSpacing, cxMm: round2(o.cx), cyMm: round2(o.cy) }
             : o.type === 'image'
@@ -2724,9 +2868,15 @@
       if (entry.zones && entry.zones.length) applyZones(d, entry.zones, imgObj.w, imgObj.h);
       // Paid-upgrade surface: show the price (read live from the site) on its tab.
       if (d.gate) {
-        const yes = bridge.sideOptionYesText(d.gate.nameIncludes, d.gate.yesIncludes);
-        const price = yes && (yes.match(/₪\s?\d+|\d+\s?₪/) || [])[0];
-        if (price) d.label = `${lib.label} (${price.replace(/\s/g, '')})`;
+        const ch = bridge.sideOptionChoice(d.gate.nameIncludes, d.gate.yesIncludes);
+        d.baseLabel = lib.label;
+        if (ch && ch.price) d.label = `${lib.label} (₪${ch.price})`;
+        // "זהב / כחול / אדום / כסוף (עם חורים) - נא לציין בהערות צבע נבחר":
+        // the customer picks the colour on this tab, and it goes into the notes
+        if (ch && /צבע/.test(ch.name) && ch.name.includes('/')) {
+          const cs = ch.name.split(/\s+-\s+/)[0].split('/').map(c => c.trim()).filter(Boolean);
+          if (cs.length > 1) d.colors = cs;
+        }
       }
       const rImg = (d.area.wPct * imgObj.w) / (d.area.hPct * imgObj.h), rMm = d.areaMm.w / d.areaMm.h;
       if (!d.zonesMm && Math.abs(rImg / rMm - 1) > 0.02) console.warn(`[DHEditor] ${lib.slot}: area ratio ${rImg.toFixed(3)} vs ${rMm.toFixed(3)} mm — the box may not sit on the engraving zone`);
@@ -2777,6 +2927,16 @@
     };
     const baseLabel = s => String(s.baseLabel || s.label || '').replace(/\s*\(.*\)\s*$/, '').trim();
     const empty = () => surfaces.filter(s => !s.textFields.length);
+    // 0) paid tabs on one site option share the fields named after it, e.g.
+    //    "מפרט כסף" / "מפרט צבעוני" on "מבצע מפרט מתכת…" -> "טקסט לחריטה על מפרט"
+    const STOP = /^(טקסט|לחריטה|חריטה|תוספת|בתוספת|מבצע|במחיר|מוזל|עם|על|בצד|צד|שני|השני|של|אישית)$/;
+    const groups = new Map();
+    for (const s of surfaces) if (s.gate && !s.textFields.length) { const k = normOpt(s.gate.nameIncludes); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); }
+    for (const group of groups.values()) {
+      const words = [...new Set(group.flatMap(s => (baseLabel(s) + ' ' + s.gate.nameIncludes).split(/[\s\-–/,()]+/)).filter(w => w.length >= 3 && !STOP.test(w)))];
+      const hit = free().filter(n => words.some(w => n.includes(w)));
+      if (hit.length) group.forEach(s => take(s, hit));
+    }
     // 1) by label
     for (const s of empty()) {
       const lbl = baseLabel(s);
