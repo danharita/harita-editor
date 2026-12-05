@@ -313,13 +313,16 @@
       // (or, as a fallback, the row's visible label), since the exact wording
       // lives on the site. `yesIncludes` identifies the paid choice.
       sideOptionEl(nameIncludes) {
-        const hit = (el) => el && (el.getAttribute('property_name') || '').includes(nameIncludes);
+        // "בצד השני" and "בצד שני" mean the same; product names use both
+        const norm = t => String(t || '').replace(/השני/g, 'שני').replace(/\s+/g, ' ').trim();
+        const want = norm(nameIncludes);
+        const hit = (el) => el && norm(el.getAttribute('property_name')).includes(want);
         const ul = [...form.querySelectorAll('ul.clsUlChooseProduct')].find(hit);
         if (ul) return { kind: 'ul', el: ul };
         const sel = [...form.querySelectorAll('select.clsSelectChooseProduct')].find(hit);
         if (sel) return { kind: 'select', el: sel };
         // Fallback: match by the row's visible label text.
-        const row = [...form.querySelectorAll('.clsCatalogElmExtraRow')].find(r => (r.textContent || '').includes(nameIncludes));
+        const row = [...form.querySelectorAll('.clsCatalogElmExtraRow')].find(r => norm(r.textContent).includes(want));
         if (row) {
           const u = row.querySelector('ul.clsUlChooseProduct'); if (u) return { kind: 'ul', el: u };
           const s = row.querySelector('select.clsSelectChooseProduct'); if (s) return { kind: 'select', el: s };
