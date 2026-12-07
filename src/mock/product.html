@@ -124,7 +124,7 @@ li.clsSelected { border-color: #222; background: #f8f8f8; }
   'use strict';
   var BASE = '/';
   var API_BASE = 'https://dan-harita-api.onrender.com';  // שרת הקונפיג/עיצובים
-  var VER = '202612051810';           // גרסת הטוען (לבדיקה בקונסול: DHEditorLoader)
+  var VER = '202612070937';           // גרסת הטוען (לבדיקה בקונסול: DHEditorLoader)
   var LIVE = false;              // true = מוצג לכל הלקוחות (בכל המוצרים)
   // מוצרים שהעורך חי עליהם לכל הלקוחות בלי #dhtest (לפי PicID). שאר המוצרים
   // נשארים בפיילוט ומופיעים רק עם #dhtest. להוסיף מוצר = להוסיף את המזהה כאן.
@@ -390,8 +390,39 @@ li.clsSelected { border-color: #222; background: #f8f8f8; }
     }, true);
   }
 
+  // The design server can't read the site from abroad (the site blocks it), so
+  // each product page tells it what it is: name, price, category, photo. A
+  // product added today shows on the calibration board once its page is opened.
+  // Once per product per browser session; nothing about the visitor is sent.
+  function reportProduct() {
+    var id = productId();
+    if (!/^\d{4,9}$/.test(id)) return;
+    try { if (sessionStorage.getItem('dh-seen-' + id)) return; sessionStorage.setItem('dh-seen-' + id, '1'); } catch (e) { /* private mode */ }
+    var q = function (sel) { return document.querySelector(sel); };
+    var txt = function (el) { return el ? String(el.textContent || '').replace(/\s+/g, ' ').trim() : ''; };
+    var num = function (v) { var m = String(v || '').replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? Number(m[0]) : null; };
+    var meta = function (sel) { var el = q(sel); return el ? el.getAttribute('content') : ''; };
+    var crumbs = [];
+    var lis = document.querySelectorAll('ol.SB_breadcrumb li');
+    for (var i = 0; i < lis.length; i++) { var t = txt(lis[i]); if (t) crumbs.push(t); }
+    var canon = q('link[rel=canonical]');
+    var data = {
+      id: id,
+      name: txt(q('#FrmCatalog h1')) || txt(q('h1')),
+      price: num(meta('[itemprop=price]')) || num(txt(q('.CssCatProductAdjusted_PriceSpecial'))) || num(txt(q('.CssCatProductAdjusted_Price'))),
+      crumbs: crumbs,
+      img: meta('meta[property="og:image"]') || null,
+      url: meta('meta[property="og:url"]') || (canon && canon.href) || location.href.split('#')[0],
+      canBuy: !!q('#BtnAddToBasket_Anchor'),
+      inStock: !/OutOfStock|SoldOut/i.test(meta('[itemprop=availability]') || '')
+    };
+    try {
+      fetch(API_BASE + '/api/seen', { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'content-type': 'text/plain' }, body: JSON.stringify(data) });
+    } catch (e) { /* old browser: skip */ }
+  }
+
   window.DHEditorLoader = VER;
-  function go() { findBgs(start); }
+  function go() { setTimeout(reportProduct, 1500); findBgs(start); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
   else go();
 }());
