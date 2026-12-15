@@ -293,12 +293,27 @@
     var meta = function (sel) { var el = q(sel); return el ? el.getAttribute('content') : ''; };
     var crumbs = [];
     var lis = document.querySelectorAll('ol.SB_breadcrumb li');
-    for (var i = 0; i < lis.length; i++) { var t = txt(lis[i]); if (t) crumbs.push(t); }
+    for (var i = 0; i < lis.length; i++) { var t = txt(lis[i]); if (t && !/^[\/>»›\-–\s]+$/.test(t)) crumbs.push(t); }
     var canon = q('link[rel=canonical]');
+    var price = num(meta('[itemprop=price]')) || num(txt(q('.CssCatProductAdjusted_PriceSpecial'))) || num(txt(q('.CssCatProductAdjusted_Price')));
+    var regular = num(txt(q('.CssCatProductAdjusted_Price')));
+    // the short description, as the chat used to read it from the page
+    var desc = '';
+    var dEl = q('[itemprop=description]');
+    if (dEl) {
+      var c = dEl.cloneNode(true), blocks = c.querySelectorAll('br,p,div,li,h2,h3,h4');
+      for (var j = 0; j < blocks.length; j++) blocks[j].appendChild(document.createTextNode(' '));
+      desc = txt(c);
+    }
+    if (!desc) desc = meta('meta[property="og:description"]') || '';
+    desc = String(desc).replace(/\s+/g, ' ').trim();
+    if (desc.length > 240) desc = desc.slice(0, 240).replace(/\s\S*$/, '') + '…';
     var data = {
       id: id,
       name: txt(q('#FrmCatalog h1')) || txt(q('h1')),
-      price: num(meta('[itemprop=price]')) || num(txt(q('.CssCatProductAdjusted_PriceSpecial'))) || num(txt(q('.CssCatProductAdjusted_Price'))),
+      price: price,
+      oldPrice: regular && price && regular > price ? regular : null,
+      desc: desc,
       crumbs: crumbs,
       img: meta('meta[property="og:image"]') || null,
       url: meta('meta[property="og:url"]') || (canon && canon.href) || location.href.split('#')[0],
