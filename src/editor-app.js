@@ -595,14 +595,11 @@
 
   function editorHtml(test) {
     return `
-  <div class="dhe-bar">
-    <div class="dhe-intro"><strong>מעצבים כאן, ישר על המוצר</strong><span>רואים בדיוק איך זה ייצא, ונחרט כמו שעיצבתם, בלי לחכות לסקיצה.</span></div>
+  <div class="dhe-head">
+    <div class="dhe-intro"><strong>מעצבים ישר על המוצר</strong><span>ונחרט בדיוק כמו שעיצבתם, בלי לחכות לסקיצה</span></div>
     ${test ? '<span class="dhe-test">מצב בדיקה</span>' : ''}
-  </div>
-  <div class="dhe-forme">
-    <span class="dhe-forme-q">לא בא לכם להתעסק עם זה?</span>
     <button class="dhe-btn dhe-forme-btn" data-el="btnForMe" type="button">עצבו בשבילי</button>
-    <small>כותבים רק את הטקסט, ואנחנו שולחים סקיצה לאישור בווטסאפ</small>
+    <small class="dhe-forme-note">לא בא לכם להתעסק? לחצו "עצבו בשבילי": כותבים רק את הטקסט, ואנחנו שולחים סקיצה לאישור בווטסאפ.</small>
   </div>
   <div class="dhe-tabs" role="tablist" data-el="tabs" aria-label="פריט"></div>
   <div class="dhe-addons" data-el="addons" hidden><span data-el="addonsTxt"></span><button class="dhe-btn" data-el="addonsGo" type="button">לבחירה</button></div>
@@ -619,9 +616,15 @@
     </div>
     <div class="dhe-colors" data-el="colors" role="group" aria-label="צבע" hidden></div>
     <div class="dhe-readout"><span data-el="selInfo"></span></div>
+    <div class="dhe-under">
     <div class="dhe-quick" data-el="quick" hidden>
       ${sizeControl()}
       <span class="dhe-fine" data-el="pinchHint" hidden>אפשר גם לצבוט בשתי אצבעות על התמונה</span>
+    </div>
+    <span class="dhe-undo">
+    <button class="dhe-btn icon" data-el="btnUndo" type="button" aria-label="ביטול" title="ביטול"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l5 5-5 5"/><path d="M20 12H9a5 5 0 0 0 0 10h2"/></svg></button>
+    <button class="dhe-btn icon" data-el="btnRedo" type="button" aria-label="חזרה" title="חזרה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7l-5 5 5 5"/><path d="M4 12h11a5 5 0 0 1 0 10h-2"/></svg></button>
+    </span>
     </div>
   </div>
   <div class="dhe-toolbar">
@@ -629,31 +632,29 @@
     <button class="dhe-btn" data-el="btnAddSym" type="button" aria-expanded="false">+ סמל</button>
     <button class="dhe-btn" data-el="btnAddImg" type="button" hidden>+ לוגו / תמונה</button>
     <input type="file" data-el="imgFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
-    <span class="grow"></span>
-    <button class="dhe-btn icon" data-el="btnUndo" type="button" aria-label="ביטול" title="ביטול"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l5 5-5 5"/><path d="M20 12H9a5 5 0 0 0 0 10h2"/></svg></button>
-    <button class="dhe-btn icon" data-el="btnRedo" type="button" aria-label="חזרה" title="חזרה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7l-5 5 5 5"/><path d="M4 12h11a5 5 0 0 1 0 10h-2"/></svg></button>
   </div>
   <section class="dhe-panel" data-el="symPanel" hidden><h2>בחרו סמל</h2><div class="dhe-symbols" data-el="symGrid"></div></section>
   <section class="dhe-panel" data-el="panelEmpty"><p class="dhe-hint">הקישו על הטקסט שעל המוצר כדי לכתוב ולערוך אותו. גררו בכל מקום על התמונה כדי להזיז, וצבטו בשתי אצבעות כדי לשנות גודל.</p></section>
   <section class="dhe-panel" data-el="panelText" hidden>
     <h2>טקסט</h2>
+    <div class="dhe-fonts" data-el="fontChips" role="group" aria-label="גופן"></div>
+    ${fontScrollBar()}
     <div class="dhe-row">
       <button class="dhe-btn" data-el="btnEditTxt" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> עריכת הטקסט</button>
       <button class="dhe-btn danger" data-el="tDelete" type="button">מחיקה</button>
+      <button class="dhe-btn dhe-nudge-toggle" type="button" aria-expanded="false">הזזה</button>
     </div>
-    <div class="dhe-fonts" data-el="fontChips" role="group" aria-label="גופן"></div>
-    ${fontScrollBar()}
     ${nudgeRow()}
   </section>
   <section class="dhe-panel" data-el="panelSym" hidden>
     <h2 data-el="symTitle">סמל</h2>
-    <div class="dhe-row"><button class="dhe-btn danger" data-el="sDelete" type="button">מחיקה</button></div>
+    <div class="dhe-row"><button class="dhe-btn danger" data-el="sDelete" type="button">מחיקה</button><button class="dhe-btn dhe-nudge-toggle" type="button" aria-expanded="false">הזזה</button></div>
     ${nudgeRow()}
   </section>
   <section class="dhe-panel" data-el="panelImg" hidden>
     <h2>הלוגו / התמונה שלכם</h2>
     <p class="dhe-hint">המעצב שלנו יכין את הקובץ לחריטה ויאשר אותו איתכם לפני הביצוע. כאן קובעים את הגודל והמיקום.</p>
-    <div class="dhe-row"><button class="dhe-btn" data-el="iReplace" type="button">החלפת קובץ</button><button class="dhe-btn danger" data-el="iDelete" type="button">מחיקה</button></div>
+    <div class="dhe-row"><button class="dhe-btn" data-el="iReplace" type="button">החלפת קובץ</button><button class="dhe-btn danger" data-el="iDelete" type="button">מחיקה</button><button class="dhe-btn dhe-nudge-toggle" type="button" aria-expanded="false">הזזה</button></div>
     ${nudgeRow()}
   </section>
   <div class="dhe-issues" data-el="issues" hidden aria-live="polite"></div>
@@ -2137,7 +2138,7 @@
       // customer image (only when the product sells the "attach image/logo" upgrade)
       if (IMG_OPT) {
         E.btnAddImg.hidden = false;
-        E.btnAddImg.textContent = '+ לוגו / תמונה' + (IMG_OPT.price ? ` (${IMG_OPT.price})` : '');
+        E.btnAddImg.textContent = '+ לוגו/תמונה' + (IMG_OPT.price ? ` ${IMG_OPT.price}` : '');
         E.btnAddImg.addEventListener('click', () => { replaceObj = null; E.imgFile.value = ''; E.imgFile.click(); });
         E.iReplace.addEventListener('click', () => { replaceObj = activeModel(); E.imgFile.value = ''; E.imgFile.click(); });
         E.iDelete.addEventListener('click', deleteActive);
@@ -2462,6 +2463,11 @@
     bridge.guardCart(() => session.open && session.editor && !session.editor.isSaved(), () => session.editor.nagSave());
     root.querySelector('[data-el="btnForMe"]').addEventListener('click', () => { if (!session.editor) close(); });
     root.querySelector('[data-el="btnForMe2"]').addEventListener('click', () => { if (!session.editor) close(); });
+    root.addEventListener('click', (e) => {
+      if (!e.target.closest || !e.target.closest('.dhe-nudge-toggle')) return;
+      const on = root.classList.toggle('dhe-nudge-on');
+      root.querySelectorAll('.dhe-nudge-toggle').forEach(b => b.setAttribute('aria-expanded', String(on)));
+    });
     if (!ctx.auto) root.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const loading = root.querySelector('[data-el="loading"]');
     try {

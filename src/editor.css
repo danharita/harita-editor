@@ -29,13 +29,13 @@
 
 .dhe .dhe-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .dhe .dhe-bar .grow { flex: 1; min-width: 0; }
-.dhe .dhe-intro { flex: 1; min-width: 0; display: grid; gap: 2px; line-height: 1.4; }
+.dhe .dhe-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.dhe .dhe-intro { flex: 1 1 170px; min-width: 0; display: grid; gap: 1px; line-height: 1.35; }
 .dhe .dhe-intro strong { font-size: 16px; }
-.dhe .dhe-intro span { font-size: 13.5px; color: var(--muted); }
-.dhe .dhe-forme { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; background: var(--surface); }
-.dhe .dhe-forme-q { font-size: 14.5px; font-weight: 600; }
-.dhe .dhe-forme .dhe-forme-btn { min-height: 42px; font-weight: 700; border-color: var(--accent); color: var(--accent); }
-.dhe .dhe-forme small { flex-basis: 100%; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+.dhe .dhe-intro span { font-size: 13px; color: var(--muted); }
+.dhe .dhe-head .dhe-forme-btn { min-height: 42px; padding: 0 14px; font-weight: 700; border: 2px solid var(--accent); color: var(--accent); white-space: nowrap; }
+.dhe .dhe-forme-note { flex-basis: 100%; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+.dhe .dhe-nudge-toggle { display: none; }
 .dhe .dhe-link { display: block; margin: 12px auto 0; min-height: 40px; padding: 0 10px; background: none; border: 0; color: var(--accent); font: inherit; font-size: 14.5px; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .dhe .dhe-save { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .dhe .dhe-save .dhe-save-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 62px; padding: 16px 20px; font-size: 18px; font-weight: 800; border-radius: 14px; box-shadow: 0 4px 16px rgba(143,111,51,.30); }
@@ -72,6 +72,12 @@
 .dhe .dhe-color i { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); flex: 0 0 auto; }
 .dhe .dhe-color[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .dhe .dhe-readout { width: 100%; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); min-height: 18px; }
+/* under the photo: the size control and, at the far side, undo / redo (23.12),
+   so the add buttons fit one row */
+.dhe .dhe-under { width: 100%; display: flex; align-items: center; gap: 8px; }
+.dhe .dhe-under .dhe-quick { width: auto; flex: 1; }
+.dhe .dhe-undo { display: inline-flex; gap: 6px; margin-inline-start: auto; }
+.dhe .dhe-undo .dhe-btn.icon { width: 38px; min-height: 36px; }
 .dhe .dhe-readout strong { color: var(--ink); font-weight: 600; }
 
 .dhe .dhe-quick { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
@@ -147,8 +153,29 @@
   box-shadow: 0 6px 24px rgba(0,0,0,.25); transition: opacity .2s, transform .2s; z-index: 2147483000; opacity: 0; transform: translateY(8px); pointer-events: none; text-align: center; }
 .dhe .dhe-toast.show { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .dhe .dhe-toast { transition: none; } }
+/* phones: everything closer, so the fonts are in reach without scrolling far */
+@media (max-width: 600px) {
+  .dhe { gap: 10px; }
+  .dhe .dhe-panel { padding: 10px; gap: 8px; }
+  .dhe [data-el="panelText"] > h2 { display: none; }
+  .dhe .dhe-fonts, .dhe .dhe-font-row { gap: 6px; }
+  .dhe .dhe-chip { flex-basis: 84px; min-height: 44px; padding: 3px 6px; }
+  .dhe .dhe-chip .sample { font-size: 16px; }
+  .dhe .dhe-chip .name { font-size: 10.5px; }
+  .dhe .dhe-fontscroll { margin-top: 2px; }
+  .dhe .dhe-size button { width: 50px; min-height: 42px; font-size: 26px; }
+  .dhe .dhe-size-label { min-width: 72px; font-size: 16px; }
+  .dhe .dhe-quick .dhe-fine { display: none; }
+  .dhe .dhe-toolbar { flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .dhe .dhe-toolbar::-webkit-scrollbar { display: none; }
+  .dhe .dhe-toolbar .dhe-btn { min-height: 42px; padding: 0 10px; font-size: 15px; white-space: nowrap; flex: 0 0 auto; }
+  .dhe .dhe-row { gap: 8px; }
+  .dhe .dhe-row .dhe-btn { min-height: 42px; padding: 0 12px; font-size: 15px; }
+  .dhe .dhe-nudge-toggle { display: inline-flex; }
+  .dhe:not(.dhe-nudge-on) .dhe-nudge { display: none; }
+  .dhe.dhe-nudge-on .dhe-nudge-toggle { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+}
 @media (max-width: 420px) {
   .dhe { padding: 10px; }
   .dhe .dhe-stepper output { min-width: 108px; }
-  .dhe .dhe-bar .dhe-btn { padding: 0 12px; }
 }
