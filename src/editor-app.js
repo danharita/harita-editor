@@ -596,9 +596,13 @@
   function editorHtml(test) {
     return `
   <div class="dhe-bar">
-    <button class="dhe-btn" data-el="btnForMe" type="button">עצבו בשבילי</button>
-    <span class="grow"></span>
+    <div class="dhe-intro"><strong>מעצבים כאן, ישר על המוצר</strong><span>רואים בדיוק איך זה ייצא, ונחרט כמו שעיצבתם, בלי לחכות לסקיצה.</span></div>
     ${test ? '<span class="dhe-test">מצב בדיקה</span>' : ''}
+  </div>
+  <div class="dhe-forme">
+    <span class="dhe-forme-q">לא בא לכם להתעסק עם זה?</span>
+    <button class="dhe-btn dhe-forme-btn" data-el="btnForMe" type="button">עצבו בשבילי</button>
+    <small>כותבים רק את הטקסט, ואנחנו שולחים סקיצה לאישור בווטסאפ</small>
   </div>
   <div class="dhe-tabs" role="tablist" data-el="tabs" aria-label="פריט"></div>
   <div class="dhe-addons" data-el="addons" hidden><span data-el="addonsTxt"></span><button class="dhe-btn" data-el="addonsGo" type="button">לבחירה</button></div>
@@ -657,6 +661,7 @@
     <button class="dhe-btn primary dhe-save-btn" data-el="btnSave" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg><span>אישור סופי של העיצוב</span></button>
     <p class="dhe-save-note" data-el="saveNote">בלחיצה על הכפתור אני מאשר/ת שזהו העיצוב הסופי לחריטה — הטקסט, האיות, הגופן והמיקום נכונים, והוא ייחרט בדיוק כפי שהוא נראה כאן, ללא סקיצה נוספת לאישור.</p>
     <div class="dhe-status" data-el="status" aria-live="polite" hidden></div>
+    <button class="dhe-link" data-el="btnForMe2" type="button">מעדיפים שנעצב בשבילכם? לחצו כאן</button>
   </div>
   ${test ? `<details class="dhe-settings">
     <summary>הגדרות בדיקה</summary>
@@ -1327,7 +1332,10 @@
       }
       updateFontChips(o);
       const on = E.fontChips.querySelector(`[data-font="${o.font}"]`);
-      if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (on) {
+        const sc = E.fontChips, r = on.getBoundingClientRect(), c = sc.getBoundingClientRect();
+        if (r.left < c.left || r.right > c.right) sc.scrollLeft += (r.left + r.width / 2) - (c.left + c.width / 2);
+      }
       syncFontScroll();
       requestAnimationFrame(syncFontScroll);
     }
@@ -2137,6 +2145,7 @@
       }
       E.btnSave.addEventListener('click', save);
       E.btnForMe.addEventListener('click', () => ctx.onClose());
+      if (E.btnForMe2) E.btnForMe2.addEventListener('click', () => ctx.onClose());
       if (E.btnReset) E.btnReset.addEventListener('click', () => {
         state.surfaces = initialDesign();
         state.current = SURFACES[0].key;
@@ -2214,7 +2223,7 @@
         if (isSaved()) bridge.setDesignField(designFieldText(savedId), designMeta(savedId));
       },
       nagSave() {
-        toast('כדי להוסיף לסל, שמרו קודם את העיצוב');
+        toast('כדי להוסיף לסל, שמרו קודם את העיצוב, או בחרו "עצבו בשבילי"');
         E.btnSave.scrollIntoView({ behavior: 'smooth', block: 'center' });
         E.btnSave.animate && E.btnSave.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: 450, iterations: 2 });
       },
@@ -2452,7 +2461,8 @@
     session = { root, ctx, bridge, editor: null, open: true };
     bridge.guardCart(() => session.open && session.editor && !session.editor.isSaved(), () => session.editor.nagSave());
     root.querySelector('[data-el="btnForMe"]').addEventListener('click', () => { if (!session.editor) close(); });
-    root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    root.querySelector('[data-el="btnForMe2"]').addEventListener('click', () => { if (!session.editor) close(); });
+    if (!ctx.auto) root.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const loading = root.querySelector('[data-el="loading"]');
     try {
       await ensureLibs();

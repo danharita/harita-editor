@@ -232,14 +232,15 @@
     setMode('choose');
 
     var ctx = {
-      bgs: bgs, test: test, anchor: bar,
+      bgs: bgs, test: test, anchor: bar, auto: false,
       onExit: function () {
         setMode('default');
         bar.scrollIntoView({ behavior: 'smooth', block: 'center' });
       },
     };
 
-    function openEditor(btn, labelEl) {
+    function openEditor(btn, labelEl, auto) {
+      ctx.auto = !!auto;
       if (window.DHEditor) { setMode('editor'); return window.DHEditor.open(ctx); }
       btn.disabled = true;
       var old = labelEl ? labelEl.textContent : '';
@@ -249,8 +250,10 @@
       s.onload = function () {
         btn.disabled = false;
         if (labelEl) labelEl.textContent = old;
+        if (auto && mode !== 'choose') return;      // chose "עצבו בשבילי" while it loaded
         setMode('editor');
         window.DHEditor.open(ctx);
+        if (auto) { try { document.dispatchEvent(new CustomEvent('dh:editor-shown')); } catch (e) { /* old browser */ } }
       };
       s.onerror = function () {
         btn.disabled = false;
@@ -265,6 +268,11 @@
     chooser.querySelector('[data-dh="us"]').addEventListener('click', function () { setMode('default'); });
     var startBtn = bar.querySelector('.dh-start-btn');
     startBtn.addEventListener('click', function () { openEditor(startBtn, bar.querySelector('.dh-start-text span')); });
+
+    // 23.12 (Dan): self-design is the default. The editor opens by itself in
+    // place, without moving the page; "עצבו בשבילי" is one tap away inside it
+    // (top and bottom). Until it is up, the two choices show as before.
+    openEditor(btnSelf, btnSelf.querySelector('small'), true);
 
     // Before a choice is made, add-to-cart asks the customer to choose.
     document.addEventListener('click', function (e) {
