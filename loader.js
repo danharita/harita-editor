@@ -13,7 +13,7 @@
   'use strict';
   var BASE = 'https://danharita.github.io/harita-editor/';
   var API_BASE = 'https://dan-harita-api.onrender.com';  // שרת הקונפיג/עיצובים
-  var VER = '202612151042';           // גרסת הטוען (לבדיקה בקונסול: DHEditorLoader)
+  var VER = '202612231611';           // גרסת הטוען (לבדיקה בקונסול: DHEditorLoader)
   var LIVE = false;              // true = מוצג לכל הלקוחות (בכל המוצרים)
   // מוצרים שהעורך חי עליהם לכל הלקוחות בלי #dhtest (לפי PicID). שאר המוצרים
   // נשארים בפיילוט ומופיעים רק עם #dhtest. להוסיף מוצר = להוסיף את המזהה כאן.
@@ -283,6 +283,18 @@
   // each product page tells it what it is: name, price, category, photo. A
   // product added today shows on the calibration board once its page is opened.
   // Once per product per browser session; nothing about the visitor is sent.
+  // How many engraving text fields the product page has (2all text options
+  // with "טקסט" in their name, not the notes or the design-link field). The
+  // calibration board leaves out products with none, like work examples.
+  function engraveFields() {
+    var n = 0, f = document.querySelectorAll('input.clsTextChooseProduct');
+    for (var i = 0; i < f.length; i++) {
+      var name = f[i].getAttribute('Property_Name') || '';
+      if (/טקסט/.test(name) && !/קישור לעיצוב|הערות/.test(name)) n++;
+    }
+    return n;
+  }
+
   function reportProduct() {
     var id = productId();
     if (!/^\d{4,9}$/.test(id)) return;
@@ -318,7 +330,8 @@
       img: meta('meta[property="og:image"]') || null,
       url: meta('meta[property="og:url"]') || (canon && canon.href) || location.href.split('#')[0],
       canBuy: !!q('#BtnAddToBasket_Anchor'),
-      inStock: !/OutOfStock|SoldOut/i.test(meta('[itemprop=availability]') || '')
+      inStock: !/OutOfStock|SoldOut/i.test(meta('[itemprop=availability]') || ''),
+      textFields: engraveFields()
     };
     try {
       fetch(API_BASE + '/api/seen', { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'content-type': 'text/plain' }, body: JSON.stringify(data) });
