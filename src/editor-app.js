@@ -9,6 +9,7 @@
 
   const EE = window.EngraveEngine;
   const SYMBOLS = window.DEMO_SYMBOLS;
+  const CATEGORIES = window.DH_SYMBOL_CATEGORIES;
   const CSS_TEXT = '/*__CSS__*/';
   const VERSION = '/*__VER__*/';
 
@@ -625,7 +626,10 @@
     <button class="dhe-btn" data-el="btnAddImg" type="button" hidden>+ לוגו / תמונה</button>
     <input type="file" data-el="imgFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
   </div>
-  <section class="dhe-panel" data-el="symPanel" hidden><h2>בחרו סמל</h2><div class="dhe-symbols" data-el="symGrid"></div></section>
+  <section class="dhe-panel" data-el="symPanel" aria-label="בחירת סמל" hidden>
+    <div class="dhe-more-tabs dhe-sym-tabs" data-el="symTabs" role="group" aria-label="קטגוריות סמלים">${CATEGORIES.map(c => `<button type="button" data-cat="${c.id}">${c.label}</button>`).join('')}<button type="button" data-close="1">סגירה</button></div>
+    <div class="dhe-symbols" data-el="symGrid"></div>
+  </section>
   <section class="dhe-panel" data-el="panelEmpty"><p class="dhe-hint">הקישו על הטקסט שעל המוצר כדי לכתוב ולערוך אותו. גררו בכל מקום על התמונה כדי להזיז, וצבטו בשתי אצבעות כדי לשנות גודל.</p></section>
   <section class="dhe-panel" data-el="panelText" hidden>
     <h2>טקסט</h2>
@@ -645,7 +649,7 @@
   </section>
   <section class="dhe-panel" data-el="panelSym" hidden>
     <h2 data-el="symTitle">סמל</h2>
-    <div class="dhe-row"><button class="dhe-btn danger" data-el="sDelete" type="button">מחיקה</button><button class="dhe-btn dhe-nudge-toggle" type="button" aria-expanded="false">הזזה</button></div>
+    <div class="dhe-row"><button class="dhe-btn" data-el="btnSwapSym" type="button">החלפת סמל</button><button class="dhe-btn danger" data-el="sDelete" type="button">מחיקה</button><button class="dhe-btn dhe-nudge-toggle" type="button" aria-expanded="false">הזזה</button></div>
     ${nudgeRow()}
   </section>
   <section class="dhe-panel" data-el="panelImg" hidden>
@@ -1282,8 +1286,7 @@
         b.addEventListener('click', () => {
           if (s.key === state.current) return;
           state.current = s.key;
-          E.symPanel.hidden = true;
-          E.btnAddSym.setAttribute('aria-expanded', 'false');
+          toggleSymbols(false);
           renderSurface();
           afterChange(false);
         });
@@ -1342,10 +1345,13 @@
       endEdit();                       // closes the keyboard and uncovers the product
       const o = activeModel();
       buildMoreFonts(o && o.text.trim() && !hasHebrew(o.text) ? 'en' : 'he');
-      // the product and the fonts on one screen, once: after this, trying
-      // fonts needs no scrolling
+      showWithProduct(E.moreFonts);
+    }
+    // The product and the open picker on one screen, once: after this, trying
+    // fonts or symbols needs no scrolling.
+    function showWithProduct(panel) {
       const top = E.stageWrap.getBoundingClientRect().top;
-      if (top < 0 || E.moreFonts.getBoundingClientRect().bottom > window.innerHeight - 110) window.scrollBy({ top: top - 6, behavior: 'smooth' });
+      if (top < 0 || panel.getBoundingClientRect().bottom > window.innerHeight - 110) window.scrollBy({ top: top - 6, behavior: 'smooth' });
     }
     function buildMoreFonts(tab) {
       moreTab = tab;
@@ -1423,7 +1429,8 @@
       E.panelImg.hidden = !(o && o.type === 'image');
       // Selecting/tapping any object collapses the "בחרו סמל" picker grid,
       // so it doesn't linger over the text panel and confuse the customer.
-      if (o) { E.symPanel.hidden = true; E.btnAddSym.setAttribute('aria-expanded', 'false'); }
+      // The symbol being tried from the picker keeps it open.
+      if (o && o.id !== pickId && o.id !== pickFrom) toggleSymbols(false);
       if (!o) { editId = null; updateReadout(); return; }
       if (o.type === 'text') {
         if (reset || editId !== o.id) buildFontChips(o); else updateFontChips(o);
@@ -1445,17 +1452,76 @@
       }
     }
 
-    function buildSymGrid() {
-      for (const sym of SYMBOLS) {
+    // ---- symbol picker, by category. While it is open the first tap places a
+    // symbol and the next taps swap it, so symbols can be tried like fonts.
+    let pickId = null, pickFrom = null, symCat = null;
+    const iconCache = new Map();
+    function symIcon(sym) {
+      if (!iconCache.has(sym.id)) {
         const lay = EE.layoutSymbol(sym, 100), b = lay.ink;
+        iconCache.set(sym.id, `<svg viewBox="${b.x0.toFixed(1)} ${b.y0.toFixed(1)} ${b.w.toFixed(1)} ${b.h.toFixed(1)}" aria-hidden="true"><path d="${EE.polysToPathD(lay.polys, 1)}" fill="currentColor" fill-rule="evenodd"/></svg>`);
+      }
+      return iconCache.get(sym.id);
+    }
+    // the first category shown fits the product
+    function firstCategory() {
+      const t = document.title;
+      if (/קרש|בוצ|סכין|שף|גריל|סינר|תבלין/.test(t)) return 'food';
+      if (/יין|ויסקי|בירה|כוס|פלאסק|פותחן|מקינטה|ספל/.test(t)) return 'drink';
+      return 'love';
+    }
+    function buildSymGrid(cat) {
+      symCat = cat;
+      for (const b of E.symTabs.querySelectorAll('[data-cat]')) b.setAttribute('aria-pressed', String(b.dataset.cat === cat));
+      E.symGrid.innerHTML = '';
+      for (const id of CATEGORIES.find(c => c.id === cat).symbols) {
+        const sym = SYMBOLS.find(x => x.id === id);
+        if (!sym) continue;
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'dhe-sym';
-        btn.innerHTML = `<svg viewBox="${b.x0.toFixed(1)} ${b.y0.toFixed(1)} ${b.w.toFixed(1)} ${b.h.toFixed(1)}" aria-hidden="true"><path d="${EE.polysToPathD(lay.polys, 1)}" fill="currentColor" fill-rule="evenodd"/></svg><span></span>`;
-        btn.querySelector('span').textContent = sym.label;
-        btn.addEventListener('click', () => addSymbol(sym));
+        btn.dataset.sym = id;
+        btn.title = sym.label;
+        btn.setAttribute('aria-label', sym.label);
+        btn.innerHTML = symIcon(sym);
+        btn.addEventListener('click', () => pickSymbol(sym));
         E.symGrid.appendChild(btn);
       }
+      markPicked();
+    }
+    function markPicked() {
+      const o = pickId && findObj(pickId);
+      for (const b of E.symGrid.children) b.setAttribute('aria-pressed', String(!!o && o.symbol === b.dataset.sym));
+    }
+    function toggleSymbols(open, swapObj) {
+      if (open === !E.symPanel.hidden) return;
+      if (open) {
+        toggleMoreFonts(false);
+        endEdit();
+        const o = activeModel();
+        pickId = swapObj ? swapObj.id : null;
+        pickFrom = o ? o.id : null;
+      } else pickId = pickFrom = null;
+      E.symPanel.hidden = !open;
+      root.classList.toggle('dhe-sym-open', open);
+      E.btnAddSym.setAttribute('aria-expanded', String(open));
+      if (!open) return;
+      const own = swapObj && CATEGORIES.find(c => c.symbols.includes(swapObj.symbol));
+      buildSymGrid(own ? own.id : symCat || firstCategory());
+      showWithProduct(E.symPanel);
+    }
+    function pickSymbol(sym) {
+      const o = pickId && findObj(pickId);
+      if (!o) { addSymbol(sym); return; }
+      if (o.symbol === sym.id) return;
+      // same place, same visual size (area) as the one it replaces
+      const a = layoutFor(o).ink, b = EE.layoutSymbol(sym, 100).ink;
+      o.symbol = sym.id;
+      o.widthMm = round2(Math.sqrt(a.w * a.h * b.w / b.h));
+      placeObject(o, { select: true });
+      markPicked();
+      syncPanel(false);
+      afterChange(true);
     }
 
     // ---------------------------------------------------------- actions
@@ -1499,9 +1565,9 @@
       if (cur().objects.filter(o => o.type === 'symbol').length >= symCap) { toast(`אפשר עד ${symCap} סמלים על ה${s.label}`); return; }
       const o = { id: uid(), type: 'symbol', symbol: sym.id, widthMm: round2(Math.min(sym.defaultWidthMm, A.h * 0.7)), ...spot };
       cur().objects.push(o);
+      if (!E.symPanel.hidden) pickId = o.id;
       placeObject(o, { select: true });
-      E.symPanel.hidden = true;
-      E.btnAddSym.setAttribute('aria-expanded', 'false');
+      markPicked();
       syncPanel(true);
       afterChange(true);
     }
@@ -1647,6 +1713,7 @@
 
     function startEdit(o) {
       if (!o || o.type !== 'text') return;
+      toggleSymbols(false);
       const fo = foMap.get(o.id);
       if (fo && canvas.getActiveObject() !== fo) { canvas.setActiveObject(fo); canvas.requestRenderAll(); }
       editingId = o.id;
@@ -1747,6 +1814,8 @@
         if (opt && !syms.includes(opt)) syms.push(opt);
       }
       bridge.setSymbols(syms.slice(0, bridge.symbolCap));
+      // symbols the site has no checkbox for are named in the notes
+      bridge.setNoteTag('סמל', [...new Set(allObjects().filter(o => o.type === 'symbol' && !SYMBOL_OPTION[o.symbol]).map(o => symLabel(o.symbol)))].join(', '));
       // Paid extras: the site option is ticked iff that tab was engraved. Tabs
       // on one option (different paid choices) decide together: the designed
       // one's choice, or the free choice when none is designed.
@@ -2179,9 +2248,13 @@
       }());
       E.btnAddText.addEventListener('click', addText);
       E.btnAddSym.addEventListener('click', () => {
-        E.symPanel.hidden = !E.symPanel.hidden;
-        E.btnAddSym.setAttribute('aria-expanded', String(!E.symPanel.hidden));
+        // a full surface: say so before the choice, not after it
+        const cap = Math.min(surf().limits.symbols, bridge.symbolCap);
+        if (E.symPanel.hidden && cur().objects.filter(o => o.type === 'symbol').length >= cap) { toast(`אפשר עד ${cap} סמלים על ה${surf().label}. להחלפה: נגיעה בסמל ואז "החלפת סמל"`); return; }
+        toggleSymbols(E.symPanel.hidden);
       });
+      E.symTabs.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { if (b.dataset.close) toggleSymbols(false); else buildSymGrid(b.dataset.cat); if (b.dataset.close) syncPanel(true); } });
+      E.btnSwapSym.addEventListener('click', () => { const o = activeModel(); if (o && o.type === 'symbol') toggleSymbols(true, o); });
       E.btnUndo.addEventListener('click', () => { if (hist.idx > 0) { hist.idx--; restore(hist.stack[hist.idx]); } });
       E.btnRedo.addEventListener('click', () => { if (hist.idx < hist.stack.length - 1) { hist.idx++; restore(hist.stack[hist.idx]); } });
       E.editTa.addEventListener('input', onEditInput);
@@ -2241,7 +2314,6 @@
       E.loading.textContent = 'טוען גופנים…';
       await Promise.all([...used].map(ensureFont));
       E.bg.src = surf().img.url;
-      buildSymGrid();
       wire();
       E.loading.hidden = true;
       renderSurface();
