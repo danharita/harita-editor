@@ -1,4 +1,4 @@
-/* Dan Harita design editor 202612231727 */
+/* Dan Harita design editor 202612241756 */
 /*
  * EngraveEngine — turns text and symbols into engraving outlines (mm),
  * and writes DXF (R12) and SVG. The same outlines drive the on-screen
@@ -608,6 +608,103 @@
   else root.DEMO_SYMBOLS = SYMBOLS;
 }(typeof self !== 'undefined' ? self : this));
 
+// The fonts the editor and the AI designer engrave with.
+//   SITE   - the ten fonts of "סוג כתב" on the product pages (label = the exact option text)
+//   GOOGLE - a tested selection from Google Fonts ("עוד גופנים" in the editor)
+// Every Google font here is a fixed-weight TTF at a pinned version, checked with
+// the engine: all letters, digits and punctuation exist, and overlapping
+// strokes merge into clean outlines. To add one: an @expo-google-fonts/<name>
+// package, the path of its TTF, and a test run through the engine.
+(function (root) {
+  const SITE_BASE = 'https://danharita.github.io/custom-fonts/';
+  const GOOGLE_BASE = 'https://cdn.jsdelivr.net/npm/@expo-google-fonts/';
+  const SITE = [
+    { id: 'david', label: 'דפוס דוד', file: 'DAVID.TTF' },
+    { id: 'stam', label: 'גוטמן סתם', file: 'STAM.TTF' },
+    { id: 'ktavyad', label: 'כתב יד', file: 'KTAVYADCLM-BOLDITALIC.OTF' },
+    { id: 'anka', label: 'כתב יד אנקה', file: 'ANKACLM-BOLD.OTF' },
+    { id: 'gyad', label: 'גוטמן ברש', file: 'GYADBR.TTF' },
+    { id: 'en1', label: 'English 1', file: 'Times New Roman Bold.ttf', en: true },
+    { id: 'en2', label: 'English 2', file: 'Lucida Calligraphy Font.ttf', en: true },
+    { id: 'en3', label: 'English 3', file: 'Goldie Boxing.ttf', en: true },
+    { id: 'en4', label: 'English 4 (כתב מחובר)', file: 'Madina.ttf', en: true },
+    { id: 'en5', label: 'English 5 Segoe', file: 'segoepr.ttf', en: true },
+  ];
+  // id, family, language, style, file
+  const GOOGLE = [
+    ['g_suez_one', 'Suez One', 'he', 'print', 'suez-one@0.4.1/400Regular/SuezOne_400Regular.ttf'],
+    ['g_secular_one', 'Secular One', 'he', 'print', 'secular-one@0.4.1/400Regular/SecularOne_400Regular.ttf'],
+    ['g_heebo', 'Heebo', 'he', 'print', 'heebo@0.4.2/700Bold/Heebo_700Bold.ttf'],
+    ['g_rubik', 'Rubik', 'he', 'print', 'rubik@0.4.2/600SemiBold/Rubik_600SemiBold.ttf'],
+    ['g_assistant', 'Assistant', 'he', 'print', 'assistant@0.4.1/700Bold/Assistant_700Bold.ttf'],
+    ['g_alef', 'Alef', 'he', 'print', 'alef@0.4.1/700Bold/Alef_700Bold.ttf'],
+    ['g_varela_round', 'Varela Round', 'he', 'print', 'varela-round@0.4.1/400Regular/VarelaRound_400Regular.ttf'],
+    ['g_fredoka', 'Fredoka', 'he', 'print', 'fredoka@0.4.1/600SemiBold/Fredoka_600SemiBold.ttf'],
+    ['g_karantina', 'Karantina', 'he', 'print', 'karantina@0.4.1/700Bold/Karantina_700Bold.ttf'],
+    ['g_handjet', 'Handjet', 'he', 'print', 'handjet@0.4.3/600SemiBold/Handjet_600SemiBold.ttf'],
+    ['g_frank_ruhl_libre', 'Frank Ruhl Libre', 'he', 'serif', 'frank-ruhl-libre@0.4.1/700Bold/FrankRuhlLibre_700Bold.ttf'],
+    ['g_david_libre', 'David Libre', 'he', 'serif', 'david-libre@0.4.1/700Bold/DavidLibre_700Bold.ttf'],
+    ['g_bona_nova', 'Bona Nova', 'he', 'serif', 'bona-nova@0.4.1/700Bold/BonaNova_700Bold.ttf'],
+    ['g_bellefair', 'Bellefair', 'he', 'serif', 'bellefair@0.4.1/400Regular/Bellefair_400Regular.ttf'],
+    ['g_noto_serif_hebrew', 'Noto Serif Hebrew', 'he', 'serif', 'noto-serif-hebrew@0.4.2/700Bold/NotoSerifHebrew_700Bold.ttf'],
+    ['g_noto_rashi_hebrew', 'Noto Rashi Hebrew', 'he', 'serif', 'noto-rashi-hebrew@0.4.2/600SemiBold/NotoRashiHebrew_600SemiBold.ttf'],
+    ['g_miriam_libre', 'Miriam Libre', 'he', 'print', 'miriam-libre@0.4.1/700Bold/MiriamLibre_700Bold.ttf'],
+    ['g_playpen_sans_hebrew', 'Playpen Sans Hebrew', 'he', 'hand', 'playpen-sans-hebrew@0.4.1/600SemiBold/PlaypenSansHebrew_600SemiBold.ttf'],
+    ['g_solitreo', 'Solitreo', 'he', 'hand', 'solitreo@0.4.0/400Regular/Solitreo_400Regular.ttf'],
+    ['g_amatic_sc', 'Amatic SC', 'he', 'hand', 'amatic-sc@0.4.2/700Bold/AmaticSC_700Bold.ttf'],
+    ['g_great_vibes', 'Great Vibes', 'en', 'script', 'great-vibes@0.4.1/400Regular/GreatVibes_400Regular.ttf'],
+    ['g_dancing_script', 'Dancing Script', 'en', 'script', 'dancing-script@0.4.2/700Bold/DancingScript_700Bold.ttf'],
+    ['g_pacifico', 'Pacifico', 'en', 'script', 'pacifico@0.4.1/400Regular/Pacifico_400Regular.ttf'],
+    ['g_allura', 'Allura', 'en', 'script', 'allura@0.4.2/400Regular/Allura_400Regular.ttf'],
+    ['g_parisienne', 'Parisienne', 'en', 'script', 'parisienne@0.4.1/400Regular/Parisienne_400Regular.ttf'],
+    ['g_satisfy', 'Satisfy', 'en', 'script', 'satisfy@0.4.1/400Regular/Satisfy_400Regular.ttf'],
+    ['g_lobster', 'Lobster', 'en', 'script', 'lobster@0.4.1/400Regular/Lobster_400Regular.ttf'],
+    ['g_alex_brush', 'Alex Brush', 'en', 'script', 'alex-brush@0.4.1/400Regular/AlexBrush_400Regular.ttf'],
+    ['g_kaushan_script', 'Kaushan Script', 'en', 'script', 'kaushan-script@0.4.1/400Regular/KaushanScript_400Regular.ttf'],
+    ['g_cookie', 'Cookie', 'en', 'script', 'cookie@0.4.1/400Regular/Cookie_400Regular.ttf'],
+    ['g_sacramento', 'Sacramento', 'en', 'script', 'sacramento@0.4.1/400Regular/Sacramento_400Regular.ttf'],
+    ['g_courgette', 'Courgette', 'en', 'script', 'courgette@0.4.1/400Regular/Courgette_400Regular.ttf'],
+    ['g_tangerine', 'Tangerine', 'en', 'script', 'tangerine@0.4.1/700Bold/Tangerine_700Bold.ttf'],
+    ['g_yellowtail', 'Yellowtail', 'en', 'script', 'yellowtail@0.4.1/400Regular/Yellowtail_400Regular.ttf'],
+    ['g_pinyon_script', 'Pinyon Script', 'en', 'script', 'pinyon-script@0.4.1/400Regular/PinyonScript_400Regular.ttf'],
+    ['g_italianno', 'Italianno', 'en', 'script', 'italianno@0.4.1/400Regular/Italianno_400Regular.ttf'],
+    ['g_marck_script', 'Marck Script', 'en', 'script', 'marck-script@0.4.1/400Regular/MarckScript_400Regular.ttf'],
+    ['g_caveat', 'Caveat', 'en', 'script', 'caveat@0.4.2/700Bold/Caveat_700Bold.ttf'],
+    ['g_shadows_into_light', 'Shadows Into Light', 'en', 'script', 'shadows-into-light@0.4.1/400Regular/ShadowsIntoLight_400Regular.ttf'],
+    ['g_permanent_marker', 'Permanent Marker', 'en', 'script', 'permanent-marker@0.4.0/400Regular/PermanentMarker_400Regular.ttf'],
+    ['g_playfair_display', 'Playfair Display', 'en', 'serif', 'playfair-display@0.4.2/700Bold/PlayfairDisplay_700Bold.ttf'],
+    ['g_cinzel', 'Cinzel', 'en', 'serif', 'cinzel@0.4.2/700Bold/Cinzel_700Bold.ttf'],
+    ['g_cinzel_decorative', 'Cinzel Decorative', 'en', 'serif', 'cinzel-decorative@0.4.1/700Bold/CinzelDecorative_700Bold.ttf'],
+    ['g_cormorant_garamond', 'Cormorant Garamond', 'en', 'serif', 'cormorant-garamond@0.4.1/700Bold/CormorantGaramond_700Bold.ttf'],
+    ['g_abril_fatface', 'Abril Fatface', 'en', 'serif', 'abril-fatface@0.4.1/400Regular/AbrilFatface_400Regular.ttf'],
+    ['g_merriweather', 'Merriweather', 'en', 'serif', 'merriweather@0.4.2/700Bold/Merriweather_700Bold.ttf'],
+    ['g_eb_garamond', 'EB Garamond', 'en', 'serif', 'eb-garamond@0.4.3/600SemiBold/EBGaramond_600SemiBold.ttf'],
+    ['g_bebas_neue', 'Bebas Neue', 'en', 'print', 'bebas-neue@0.4.1/400Regular/BebasNeue_400Regular.ttf'],
+    ['g_oswald', 'Oswald', 'en', 'print', 'oswald@0.4.2/600SemiBold/Oswald_600SemiBold.ttf'],
+    ['g_anton', 'Anton', 'en', 'print', 'anton@0.4.2/400Regular/Anton_400Regular.ttf'],
+    ['g_montserrat', 'Montserrat', 'en', 'print', 'montserrat@0.4.2/700Bold/Montserrat_700Bold.ttf'],
+    ['g_poppins', 'Poppins', 'en', 'print', 'poppins@0.4.1/600SemiBold/Poppins_600SemiBold.ttf'],
+    ['g_raleway', 'Raleway', 'en', 'print', 'raleway@0.4.2/700Bold/Raleway_700Bold.ttf'],
+    ['g_righteous', 'Righteous', 'en', 'print', 'righteous@0.4.1/400Regular/Righteous_400Regular.ttf'],
+    ['g_comfortaa', 'Comfortaa', 'en', 'print', 'comfortaa@0.4.2/700Bold/Comfortaa_700Bold.ttf'],
+    ['g_orbitron', 'Orbitron', 'en', 'print', 'orbitron@0.4.2/700Bold/Orbitron_700Bold.ttf'],
+    ['g_black_ops_one', 'Black Ops One', 'en', 'print', 'black-ops-one@0.4.1/400Regular/BlackOpsOne_400Regular.ttf'],
+    ['g_bangers', 'Bangers', 'en', 'print', 'bangers@0.4.1/400Regular/Bangers_400Regular.ttf'],
+    ['g_stardos_stencil', 'Stardos Stencil', 'en', 'print', 'stardos-stencil@0.4.0/700Bold/StardosStencil_700Bold.ttf'],
+    ['g_rye', 'Rye', 'en', 'serif', 'rye@0.4.1/400Regular/Rye_400Regular.ttf'],
+    ['g_pirata_one', 'Pirata One', 'en', 'serif', 'pirata-one@0.4.1/400Regular/PirataOne_400Regular.ttf'],
+    ['g_medievalsharp', 'MedievalSharp', 'en', 'serif', 'medievalsharp@0.4.1/400Regular/MedievalSharp_400Regular.ttf'],
+    ['g_uncial_antiqua', 'Uncial Antiqua', 'en', 'serif', 'uncial-antiqua@0.4.1/400Regular/UncialAntiqua_400Regular.ttf']
+  ];
+  // The site has no option for these, so the closest "סוג כתב" is ticked and
+  // the real name goes into the notes.
+  const NEAR = { 'he-print': 'דפוס דוד', 'he-serif': 'גוטמן סתם', 'he-hand': 'כתב יד', 'en-script': 'English 4 (כתב מחובר)', 'en-serif': 'English 1', 'en-print': 'English 1' };
+  const FONTS = SITE.map(f => Object.assign({ url: SITE_BASE + f.file.split('/').map(encodeURIComponent).join('/') }, f))
+    .concat(GOOGLE.map(([id, label, lang, kind, file]) => ({ id, label, en: lang === 'en', kind, google: true, near: NEAR[lang + '-' + kind], url: GOOGLE_BASE + file })));
+  if (typeof module === 'object' && module.exports) module.exports = FONTS;
+  else root.DH_FONTS = FONTS;
+}(typeof self !== 'undefined' ? self : this));
+
 /*
  * DHEditor — the customer design editor, embedded in a 2all product page.
  * Loaded on demand by loader.js when the customer taps "רוצה לעצב לבד".
@@ -619,8 +716,8 @@
 
   const EE = window.EngraveEngine;
   const SYMBOLS = window.DEMO_SYMBOLS;
-  const CSS_TEXT = '.dhe { --ground: #f6f4f0; --surface: #ffffff; --surface-2: #f7f5f1; --ink: #1d1a16; --muted: #6b645a; --line: #e0dbd2; --accent: #8f6f33; --accent-ink: #ffffff; --accent-soft: #f2eadb; --brand: #c8a96e; --danger: #b3261e; --danger-soft: #fbeae8; --stage: #e7e3dc; --focus: #2f6fd6; --ok: #1e7b3a; direction: rtl; text-align: right; color: var(--ink); font-family: inherit; font-size: 16px; line-height: 1.4; display: grid; gap: 12px; margin: 12px 0 20px; padding: 12px; background: var(--ground); border: 1px solid var(--line); border-radius: 14px; box-sizing: border-box; width: 100%; max-width: 760px; } .dhe *, .dhe *::before, .dhe *::after { box-sizing: border-box; } .dhe [hidden] { display: none !important; } .dhe button, .dhe textarea, .dhe input, .dhe output { font-family: inherit; color: inherit; margin: 0; text-transform: none; letter-spacing: normal; box-shadow: none; background-image: none; float: none; text-shadow: none; } .dhe button { cursor: pointer; line-height: 1.2; -webkit-tap-highlight-color: transparent; } .dhe :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .dhe p { margin: 0; } .dhe h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .02em; color: var(--muted); line-height: 1.3; } .dhe .dhe-btn { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; height: auto; } .dhe .dhe-btn:hover { border-color: var(--accent); } .dhe .dhe-btn:disabled { opacity: .45; cursor: default; border-color: var(--line); } .dhe .dhe-btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); } .dhe .dhe-btn.primary:hover { filter: brightness(1.06); } .dhe .dhe-btn.danger { color: var(--danger); } .dhe .dhe-btn.icon { width: 44px; padding: 0; } .dhe .dhe-btn svg { width: 20px; height: 20px; } .dhe .dhe-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .dhe .dhe-bar .grow { flex: 1; min-width: 0; } .dhe .dhe-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } .dhe .dhe-intro { flex: 1 1 170px; min-width: 0; display: grid; gap: 1px; line-height: 1.35; } .dhe .dhe-intro strong { font-size: 16px; } .dhe .dhe-intro span { font-size: 13px; color: var(--muted); } .dhe .dhe-head .dhe-forme-btn { min-height: 42px; padding: 0 14px; font-weight: 700; border: 2px solid var(--accent); color: var(--accent); white-space: nowrap; } .dhe .dhe-forme-note { flex-basis: 100%; font-size: 12.5px; color: var(--muted); line-height: 1.4; } .dhe .dhe-nudge-toggle { display: none; } .dhe .dhe-link { display: block; margin: 12px auto 0; min-height: 40px; padding: 0 10px; background: none; border: 0; color: var(--accent); font: inherit; font-size: 14.5px; font-weight: 600; text-decoration: underline; cursor: pointer; } .dhe .dhe-save { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); } .dhe .dhe-save .dhe-save-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 62px; padding: 16px 20px; font-size: 18px; font-weight: 800; border-radius: 14px; box-shadow: 0 4px 16px rgba(143,111,51,.30); } .dhe .dhe-save .dhe-save-btn svg { width: 24px; height: 24px; flex: 0 0 auto; } .dhe .dhe-save-note { margin: 11px 4px 0; font-size: 13px; line-height: 1.45; color: var(--muted); text-align: center; } .dhe .dhe-status { font-size: 14px; color: var(--muted); font-weight: 600; margin-top: 8px; text-align: center; } .dhe .dhe-status.ok { color: var(--ok); } .dhe .dhe-status.dirty { color: var(--accent); } .dhe .dhe-test { font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 9px; } .dhe .dhe-tabs { display: inline-flex; flex-wrap: wrap; max-width: 100%; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; justify-self: start; } .dhe .dhe-tabs button { min-height: 38px; padding: 0 16px; border: 0; border-radius: 9px; background: transparent; font-weight: 600; font-size: 15px; color: var(--muted); } .dhe .dhe-tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); } .dhe .dhe-tabs .count { font-weight: 400; color: var(--muted); } .dhe .dhe-stage-wrap { display: grid; gap: 6px; justify-items: center; } .dhe .dhe-stage { position: relative; width: 100%; background: var(--stage); border-radius: 12px; overflow: hidden; } .dhe .dhe-stage img.dhe-bg { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; display: block; margin: 0; user-select: none; -webkit-user-drag: none; pointer-events: none; border: 0; } .dhe .dhe-stage .canvas-container { position: absolute !important; inset: 0; } .dhe .dhe-stage canvas { max-width: none !important; max-height: none !important; } .dhe .dhe-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 600; background: var(--stage); text-align: center; padding: 16px; z-index: 2; } /* add-ons not picked yet: a line under the tabs with a button down to the site\'s picker */ .dhe .dhe-addons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px dashed var(--brand); border-radius: 12px; background: var(--surface); font-size: 15px; line-height: 1.4; } .dhe .dhe-addons span { flex: 1 1 14em; } .dhe .dhe-addons .dhe-btn { min-height: 40px; } /* colour of the chosen item */ .dhe .dhe-colors { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; } .dhe .dhe-colors .lbl { font-size: 14px; font-weight: 700; color: var(--muted); } .dhe .dhe-color { min-height: 44px; padding: 0 14px 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; } .dhe .dhe-color i { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); flex: 0 0 auto; } .dhe .dhe-color[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); } .dhe .dhe-readout { width: 100%; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); min-height: 18px; } /* under the photo: the size control and, at the far side, undo / redo (23.12), so the add buttons fit one row */ .dhe .dhe-under { width: 100%; display: flex; align-items: center; gap: 8px; } .dhe .dhe-under .dhe-quick { width: auto; flex: 1; } .dhe .dhe-undo { display: inline-flex; gap: 6px; margin-inline-start: auto; } .dhe .dhe-undo .dhe-btn.icon { width: 38px; min-height: 36px; } .dhe .dhe-readout strong { color: var(--ink); font-weight: 600; } .dhe .dhe-quick { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; } .dhe .dhe-size { display: inline-flex; align-items: stretch; border: 2px solid var(--accent); border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.12); } .dhe .dhe-size button { width: 60px; min-height: 52px; border: 0; background: var(--accent-soft); color: var(--accent); font-size: 30px; font-weight: 700; line-height: 1; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dhe .dhe-size button:active { background: var(--accent); color: var(--accent-ink); } .dhe .dhe-size-label { display: inline-flex; align-items: center; justify-content: center; min-width: 96px; padding: 0 14px; font-size: 18px; font-weight: 700; color: var(--ink); } .dhe .dhe-fine { color: var(--muted); font-size: 13px; } .dhe .dhe-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; } .dhe .dhe-toolbar .grow { flex: 1; } .dhe .dhe-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 12px; } .dhe .dhe-hint { color: var(--muted); font-size: 15px; } .dhe .dhe-edit { position: absolute; top: 6px; left: 6px; right: 6px; z-index: 6; display: flex; gap: 6px; align-items: flex-start; } .dhe .dhe-edit textarea { flex: 1; min-width: 0; min-height: 46px; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 10px; background: rgba(255, 255, 255, 0.95); color: #1d1a16; padding: 9px 12px; font-size: 18px; line-height: 1.35; resize: none; overflow: auto; unicode-bidi: plaintext; text-align: center; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); } .dhe .dhe-edit textarea:focus { outline: none; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22), 0 0 0 3px var(--accent-soft); } .dhe .dhe-edit textarea::placeholder { color: #8d857a; } .dhe .dhe-edit button { width: 46px; min-height: 46px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-size: 20px; font-weight: 700; padding: 0; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); } .dhe .dhe-fonts { display: grid; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; } .dhe .dhe-fonts::-webkit-scrollbar { display: none; } .dhe .dhe-fonts.dhe-dragging { cursor: grabbing; } .dhe .dhe-fonts.dhe-dragging .dhe-chip { pointer-events: none; } /* gentle, always-visible scrollbar under the fonts (shows there are more) */ .dhe .dhe-fontscroll { position: relative; height: 4px; border-radius: 999px; background: var(--accent-soft); margin: 6px 6px 0; } .dhe .dhe-fontscroll-thumb { position: absolute; top: 0; height: 100%; min-width: 20%; border-radius: 999px; background: var(--accent); opacity: .5; cursor: grab; touch-action: none; } .dhe .dhe-fontscroll-thumb:active { cursor: grabbing; opacity: .75; } .dhe .dhe-font-row { display: flex; gap: 8px; width: max-content; } .dhe .dhe-chip { flex: 0 0 96px; min-height: 52px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); padding: 5px 8px; display: grid; gap: 1px; text-align: center; cursor: pointer; } .dhe .dhe-chip .sample { font-size: 18px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; } .dhe .dhe-chip .name { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .dhe .dhe-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); } .dhe .dhe-chip.warn .name { color: var(--danger); } .dhe .dhe-chip.loading { opacity: .55; } .dhe .dhe-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; } .dhe .dhe-stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); } .dhe .dhe-stepper button { width: 44px; min-height: 42px; border: 0; background: var(--surface-2); font-size: 20px; font-weight: 700; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dhe .dhe-stepper button:active { background: var(--accent-soft); } .dhe .dhe-stepper output { min-width: 128px; text-align: center; font-size: 14px; padding: 0 6px; } .dhe .dhe-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; } .dhe .dhe-seg button { min-height: 42px; padding: 0 12px; border: 0; background: var(--surface-2); font-weight: 600; font-size: 14px; } .dhe .dhe-seg button + button { border-inline-start: 1px solid var(--line); } .dhe .dhe-seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); } .dhe .dhe-symbols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .dhe .dhe-sym { border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); padding: 10px 6px 6px; display: grid; gap: 4px; justify-items: center; font-size: 13px; color: var(--muted); } .dhe .dhe-sym svg { width: 44px; height: 38px; color: var(--ink); } .dhe .dhe-sym:hover { border-color: var(--accent); } .dhe .dhe-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .dhe .dhe-nudge-label { font-size: 13px; font-weight: 600; color: var(--muted); margin-inline-end: 4px; } .dhe .dhe-nudge button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); display: inline-grid; place-items: center; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dhe .dhe-nudge button.wide { width: auto; padding: 0 14px; font-weight: 600; font-size: 14px; } .dhe .dhe-nudge button svg { width: 20px; height: 20px; } .dhe .dhe-nudge button:active { background: var(--accent-soft); border-color: var(--accent); } .dhe .dhe-issues { padding: 10px 14px; background: var(--danger-soft); color: var(--danger); border-radius: 10px; display: grid; gap: 4px; font-size: 14px; font-weight: 600; } .dhe details.dhe-settings { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; } .dhe details.dhe-settings summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; font-size: 15px; } .dhe details.dhe-settings .body { display: grid; gap: 10px; padding-bottom: 14px; font-size: 15px; } .dhe details.dhe-settings label { display: flex; gap: 8px; align-items: center; font-weight: 400; margin: 0; } .dhe details.dhe-settings input { width: 18px; height: 18px; accent-color: var(--accent); } .dhe .dhe-toast { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); margin: 0 auto; max-width: 520px; background: var(--ink); color: #fff; border-radius: 12px; padding: 12px 16px; font-weight: 600; font-size: 15px; box-shadow: 0 6px 24px rgba(0,0,0,.25); transition: opacity .2s, transform .2s; z-index: 2147483000; opacity: 0; transform: translateY(8px); pointer-events: none; text-align: center; } .dhe .dhe-toast.show { opacity: 1; transform: none; } @media (prefers-reduced-motion: reduce) { .dhe .dhe-toast { transition: none; } } /* phones: everything closer, so the fonts are in reach without scrolling far */ @media (max-width: 600px) { .dhe { gap: 10px; } .dhe .dhe-panel { padding: 10px; gap: 8px; } .dhe [data-el="panelText"] > h2 { display: none; } .dhe .dhe-fonts, .dhe .dhe-font-row { gap: 6px; } .dhe .dhe-chip { flex-basis: 84px; min-height: 44px; padding: 3px 6px; } .dhe .dhe-chip .sample { font-size: 16px; } .dhe .dhe-chip .name { font-size: 10.5px; } .dhe .dhe-fontscroll { margin-top: 2px; } .dhe .dhe-size button { width: 50px; min-height: 42px; font-size: 26px; } .dhe .dhe-size-label { min-width: 72px; font-size: 16px; } .dhe .dhe-quick .dhe-fine { display: none; } .dhe .dhe-toolbar { flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; } .dhe .dhe-toolbar::-webkit-scrollbar { display: none; } .dhe .dhe-toolbar .dhe-btn { min-height: 42px; padding: 0 10px; font-size: 15px; white-space: nowrap; flex: 0 0 auto; } .dhe .dhe-row { gap: 8px; } .dhe .dhe-row .dhe-btn { min-height: 42px; padding: 0 12px; font-size: 15px; } .dhe .dhe-nudge-toggle { display: inline-flex; } .dhe:not(.dhe-nudge-on) .dhe-nudge { display: none; } .dhe.dhe-nudge-on .dhe-nudge-toggle { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); } } @media (max-width: 420px) { .dhe { padding: 10px; } .dhe .dhe-stepper output { min-width: 108px; } } ';
-  const VERSION = '202612231727';
+  const CSS_TEXT = '.dhe { --ground: #f6f4f0; --surface: #ffffff; --surface-2: #f7f5f1; --ink: #1d1a16; --muted: #6b645a; --line: #e0dbd2; --accent: #8f6f33; --accent-ink: #ffffff; --accent-soft: #f2eadb; --brand: #c8a96e; --danger: #b3261e; --danger-soft: #fbeae8; --stage: #e7e3dc; --focus: #2f6fd6; --ok: #1e7b3a; direction: rtl; text-align: right; color: var(--ink); font-family: inherit; font-size: 16px; line-height: 1.4; display: grid; gap: 12px; margin: 12px 0 20px; padding: 12px; background: var(--ground); border: 1px solid var(--line); border-radius: 14px; box-sizing: border-box; width: 100%; max-width: 760px; } .dhe *, .dhe *::before, .dhe *::after { box-sizing: border-box; } .dhe [hidden] { display: none !important; } .dhe button, .dhe textarea, .dhe input, .dhe output { font-family: inherit; color: inherit; margin: 0; text-transform: none; letter-spacing: normal; box-shadow: none; background-image: none; float: none; text-shadow: none; } .dhe button { cursor: pointer; line-height: 1.2; -webkit-tap-highlight-color: transparent; } .dhe :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .dhe p { margin: 0; } .dhe h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .02em; color: var(--muted); line-height: 1.3; } .dhe .dhe-btn { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; height: auto; } .dhe .dhe-btn:hover { border-color: var(--accent); } .dhe .dhe-btn:disabled { opacity: .45; cursor: default; border-color: var(--line); } .dhe .dhe-btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); } .dhe .dhe-btn.primary:hover { filter: brightness(1.06); } .dhe .dhe-btn.danger { color: var(--danger); } .dhe .dhe-btn.icon { width: 44px; padding: 0; } .dhe .dhe-btn svg { width: 20px; height: 20px; } .dhe .dhe-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .dhe .dhe-bar .grow { flex: 1; min-width: 0; } .dhe .dhe-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } .dhe .dhe-intro { flex: 1 1 170px; min-width: 0; display: grid; gap: 1px; line-height: 1.35; } .dhe .dhe-intro strong { font-size: 16px; } .dhe .dhe-intro span { font-size: 13px; color: var(--muted); } .dhe .dhe-head .dhe-forme-btn { min-height: 42px; padding: 0 14px; font-weight: 700; border: 2px solid var(--accent); color: var(--accent); white-space: nowrap; } .dhe .dhe-forme-note { flex-basis: 100%; font-size: 12.5px; color: var(--muted); line-height: 1.4; } .dhe .dhe-nudge-toggle { display: none; } .dhe .dhe-link { display: block; margin: 12px auto 0; min-height: 40px; padding: 0 10px; background: none; border: 0; color: var(--accent); font: inherit; font-size: 14.5px; font-weight: 600; text-decoration: underline; cursor: pointer; } .dhe .dhe-save { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); } .dhe .dhe-save .dhe-save-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 62px; padding: 16px 20px; font-size: 18px; font-weight: 800; border-radius: 14px; box-shadow: 0 4px 16px rgba(143,111,51,.30); } .dhe .dhe-save .dhe-save-btn svg { width: 24px; height: 24px; flex: 0 0 auto; } .dhe .dhe-save-note { margin: 11px 4px 0; font-size: 13px; line-height: 1.45; color: var(--muted); text-align: center; } .dhe .dhe-status { font-size: 14px; color: var(--muted); font-weight: 600; margin-top: 8px; text-align: center; } .dhe .dhe-status.ok { color: var(--ok); } .dhe .dhe-status.dirty { color: var(--accent); } .dhe .dhe-test { font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 9px; } .dhe .dhe-tabs { display: inline-flex; flex-wrap: wrap; max-width: 100%; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; justify-self: start; } .dhe .dhe-tabs button { min-height: 38px; padding: 0 16px; border: 0; border-radius: 9px; background: transparent; font-weight: 600; font-size: 15px; color: var(--muted); } .dhe .dhe-tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); } .dhe .dhe-tabs .count { font-weight: 400; color: var(--muted); } .dhe .dhe-stage-wrap { display: grid; gap: 6px; justify-items: center; } .dhe .dhe-stage { position: relative; width: 100%; background: var(--stage); border-radius: 12px; overflow: hidden; } .dhe .dhe-stage img.dhe-bg { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; display: block; margin: 0; user-select: none; -webkit-user-drag: none; pointer-events: none; border: 0; } .dhe .dhe-stage .canvas-container { position: absolute !important; inset: 0; } .dhe .dhe-stage canvas { max-width: none !important; max-height: none !important; } .dhe .dhe-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 600; background: var(--stage); text-align: center; padding: 16px; z-index: 2; } /* add-ons not picked yet: a line under the tabs with a button down to the site\'s picker */ .dhe .dhe-addons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px dashed var(--brand); border-radius: 12px; background: var(--surface); font-size: 15px; line-height: 1.4; } .dhe .dhe-addons span { flex: 1 1 14em; } .dhe .dhe-addons .dhe-btn { min-height: 40px; } /* colour of the chosen item */ .dhe .dhe-colors { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; } .dhe .dhe-colors .lbl { font-size: 14px; font-weight: 700; color: var(--muted); } .dhe .dhe-color { min-height: 44px; padding: 0 14px 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; } .dhe .dhe-color i { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); flex: 0 0 auto; } .dhe .dhe-color[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); } .dhe .dhe-readout { width: 100%; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); min-height: 18px; } /* under the photo: the size control and, at the far side, undo / redo (23.12), so the add buttons fit one row */ .dhe .dhe-under { width: 100%; display: flex; align-items: center; gap: 8px; } .dhe .dhe-under .dhe-quick { width: auto; flex: 1; } .dhe .dhe-undo { display: inline-flex; gap: 6px; margin-inline-start: auto; } .dhe .dhe-undo .dhe-btn.icon { width: 38px; min-height: 36px; } .dhe .dhe-readout strong { color: var(--ink); font-weight: 600; } .dhe .dhe-quick { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; } .dhe .dhe-size { display: inline-flex; align-items: stretch; border: 2px solid var(--accent); border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.12); } .dhe .dhe-size button { width: 60px; min-height: 52px; border: 0; background: var(--accent-soft); color: var(--accent); font-size: 30px; font-weight: 700; line-height: 1; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dhe .dhe-size button:active { background: var(--accent); color: var(--accent-ink); } .dhe .dhe-size-label { display: inline-flex; align-items: center; justify-content: center; min-width: 96px; padding: 0 14px; font-size: 18px; font-weight: 700; color: var(--ink); } .dhe .dhe-fine { color: var(--muted); font-size: 13px; } .dhe .dhe-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; } .dhe .dhe-toolbar .grow { flex: 1; } .dhe .dhe-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 12px; } .dhe .dhe-hint { color: var(--muted); font-size: 15px; } .dhe .dhe-edit { position: absolute; top: 6px; left: 6px; right: 6px; z-index: 6; display: flex; gap: 6px; align-items: flex-start; } .dhe .dhe-edit textarea { flex: 1; min-width: 0; min-height: 46px; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 10px; background: rgba(255, 255, 255, 0.95); color: #1d1a16; padding: 9px 12px; font-size: 18px; line-height: 1.35; resize: none; overflow: auto; unicode-bidi: plaintext; text-align: center; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); } .dhe .dhe-edit textarea:focus { outline: none; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22), 0 0 0 3px var(--accent-soft); } .dhe .dhe-edit textarea::placeholder { color: #8d857a; } .dhe .dhe-edit button { width: 46px; min-height: 46px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-size: 20px; font-weight: 700; padding: 0; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); } .dhe .dhe-fonts { display: grid; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; } .dhe .dhe-fonts::-webkit-scrollbar { display: none; } .dhe .dhe-fonts.dhe-dragging { cursor: grabbing; } .dhe .dhe-fonts.dhe-dragging .dhe-chip { pointer-events: none; } /* gentle, always-visible scrollbar under the fonts (shows there are more) */ .dhe .dhe-fontscroll { position: relative; height: 4px; border-radius: 999px; background: var(--accent-soft); margin: 6px 6px 0; } .dhe .dhe-fontscroll-thumb { position: absolute; top: 0; height: 100%; min-width: 20%; border-radius: 999px; background: var(--accent); opacity: .5; cursor: grab; touch-action: none; } .dhe .dhe-fontscroll-thumb:active { cursor: grabbing; opacity: .75; } .dhe .dhe-font-row { display: flex; gap: 8px; width: max-content; } .dhe .dhe-chip { flex: 0 0 96px; min-height: 52px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); padding: 5px 8px; display: grid; gap: 1px; text-align: center; cursor: pointer; } .dhe .dhe-chip .sample { font-size: 18px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; } .dhe .dhe-chip .name { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* "more fonts": Google Fonts, in the customer\'s own words */ .dhe .dhe-more-btn { width: 100%; } .dhe .dhe-more { display: grid; gap: 8px; } .dhe .dhe-more[hidden] { display: none; } .dhe .dhe-more-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .dhe .dhe-more-tabs button { min-height: 42px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); font-weight: 600; font-size: 15px; cursor: pointer; } .dhe .dhe-more-tabs button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); } .dhe .dhe-more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; max-height: 300px; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 1px; } .dhe .dhe-more-grid .dhe-chip { min-width: 0; min-height: 62px; } .dhe .dhe-more-grid .dhe-chip .sample { font-size: 22px; line-height: 1.35; } .dhe .dhe-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); } .dhe .dhe-chip.warn .name { color: var(--danger); } .dhe .dhe-chip.loading { opacity: .55; } .dhe .dhe-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; } .dhe .dhe-stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); } .dhe .dhe-stepper button { width: 44px; min-height: 42px; border: 0; background: var(--surface-2); font-size: 20px; font-weight: 700; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dhe .dhe-stepper button:active { background: var(--accent-soft); } .dhe .dhe-stepper output { min-width: 128px; text-align: center; font-size: 14px; padding: 0 6px; } .dhe .dhe-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; } .dhe .dhe-seg button { min-height: 42px; padding: 0 12px; border: 0; background: var(--surface-2); font-weight: 600; font-size: 14px; } .dhe .dhe-seg button + button { border-inline-start: 1px solid var(--line); } .dhe .dhe-seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); } .dhe .dhe-symbols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .dhe .dhe-sym { border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); padding: 10px 6px 6px; display: grid; gap: 4px; justify-items: center; font-size: 13px; color: var(--muted); } .dhe .dhe-sym svg { width: 44px; height: 38px; color: var(--ink); } .dhe .dhe-sym:hover { border-color: var(--accent); } .dhe .dhe-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .dhe .dhe-nudge-label { font-size: 13px; font-weight: 600; color: var(--muted); margin-inline-end: 4px; } .dhe .dhe-nudge button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); display: inline-grid; place-items: center; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dhe .dhe-nudge button.wide { width: auto; padding: 0 14px; font-weight: 600; font-size: 14px; } .dhe .dhe-nudge button svg { width: 20px; height: 20px; } .dhe .dhe-nudge button:active { background: var(--accent-soft); border-color: var(--accent); } .dhe .dhe-issues { padding: 10px 14px; background: var(--danger-soft); color: var(--danger); border-radius: 10px; display: grid; gap: 4px; font-size: 14px; font-weight: 600; } .dhe details.dhe-settings { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; } .dhe details.dhe-settings summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; font-size: 15px; } .dhe details.dhe-settings .body { display: grid; gap: 10px; padding-bottom: 14px; font-size: 15px; } .dhe details.dhe-settings label { display: flex; gap: 8px; align-items: center; font-weight: 400; margin: 0; } .dhe details.dhe-settings input { width: 18px; height: 18px; accent-color: var(--accent); } .dhe .dhe-toast { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); margin: 0 auto; max-width: 520px; background: var(--ink); color: #fff; border-radius: 12px; padding: 12px 16px; font-weight: 600; font-size: 15px; box-shadow: 0 6px 24px rgba(0,0,0,.25); transition: opacity .2s, transform .2s; z-index: 2147483000; opacity: 0; transform: translateY(8px); pointer-events: none; text-align: center; } .dhe .dhe-toast.show { opacity: 1; transform: none; } @media (prefers-reduced-motion: reduce) { .dhe .dhe-toast { transition: none; } } /* phones: everything closer, so the fonts are in reach without scrolling far */ @media (max-width: 600px) { .dhe { gap: 10px; } .dhe .dhe-panel { padding: 10px; gap: 8px; } .dhe [data-el="panelText"] > h2 { display: none; } .dhe .dhe-fonts, .dhe .dhe-font-row { gap: 6px; } .dhe .dhe-chip { flex-basis: 84px; min-height: 44px; padding: 3px 6px; } .dhe .dhe-chip .sample { font-size: 16px; } .dhe .dhe-chip .name { font-size: 10.5px; } .dhe .dhe-fontscroll { margin-top: 2px; } .dhe .dhe-more-btn { min-height: 42px; font-size: 15px; } .dhe .dhe-more-grid { max-height: 236px; gap: 6px; } .dhe .dhe-more-grid .dhe-chip .sample { font-size: 20px; } .dhe .dhe-size button { width: 50px; min-height: 42px; font-size: 26px; } .dhe .dhe-size-label { min-width: 72px; font-size: 16px; } .dhe .dhe-quick .dhe-fine { display: none; } .dhe .dhe-toolbar { flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; } .dhe .dhe-toolbar::-webkit-scrollbar { display: none; } .dhe .dhe-toolbar .dhe-btn { min-height: 42px; padding: 0 10px; font-size: 15px; white-space: nowrap; flex: 0 0 auto; } .dhe .dhe-row { gap: 8px; } .dhe .dhe-row .dhe-btn { min-height: 42px; padding: 0 12px; font-size: 15px; } .dhe .dhe-nudge-toggle { display: inline-flex; } .dhe:not(.dhe-nudge-on) .dhe-nudge { display: none; } .dhe.dhe-nudge-on .dhe-nudge-toggle { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); } } @media (max-width: 420px) { .dhe { padding: 10px; } .dhe .dhe-stepper output { min-width: 108px; } } ';
+  const VERSION = '202612241756';
 
   // ------------------------------------------------------------------ config
 
@@ -643,21 +740,8 @@
     return 'https://dan-harita-api.onrender.com';
   }());
 
-  // The same font files the current preview uses. `label` is the exact text
-  // of the matching option in "סוג כתב".
-  const FONT_BASE = 'https://danharita.github.io/custom-fonts/';
-  const FONTS = [
-    { id: 'david', label: 'דפוס דוד', file: 'DAVID.TTF' },
-    { id: 'stam', label: 'גוטמן סתם', file: 'STAM.TTF' },
-    { id: 'ktavyad', label: 'כתב יד', file: 'KTAVYADCLM-BOLDITALIC.OTF' },
-    { id: 'anka', label: 'כתב יד אנקה', file: 'ANKACLM-BOLD.OTF' },
-    { id: 'gyad', label: 'גוטמן ברש', file: 'GYADBR.TTF' },
-    { id: 'en1', label: 'English 1', file: 'Times New Roman Bold.ttf' },
-    { id: 'en2', label: 'English 2', file: 'Lucida Calligraphy Font.ttf' },
-    { id: 'en3', label: 'English 3', file: 'Goldie Boxing.ttf' },
-    { id: 'en4', label: 'English 4 (כתב מחובר)', file: 'Madina.ttf' },
-    { id: 'en5', label: 'English 5 Segoe', file: 'segoepr.ttf' },
-  ];
+  // The ten site fonts plus the Google Fonts selection: see fonts.js.
+  const FONTS = window.DH_FONTS;
   const DEFAULT_FONT = 'david';
 
   // Symbol id -> exact option name in "סמלים לבחירה" on the product page.
@@ -841,8 +925,8 @@
     if (!fontJobs[id]) {
       const f = FONTS.find(x => x.id === id);
       fontJobs[id] = (async () => {
-        const res = await fetch(FONT_BASE + f.file.split('/').map(encodeURIComponent).join('/'));
-        if (!res.ok) throw new Error('font ' + f.file + ' ' + res.status);
+        const res = await fetch(f.url);
+        if (!res.ok) throw new Error('font ' + f.label + ' ' + res.status);
         const buf = await res.arrayBuffer();
         EE.loadFont(id, buf.slice(0));
         try {
@@ -1068,15 +1152,20 @@
       // "[צבע נבחר: כחול]" in the notes field, for a choice that asks the
       // customer to write the colour there. Sits before the design marker; the
       // customer's own notes stay as they are.
-      setColorNote(text) {
+      setColorNote(text) { return this.setNoteTag('צבע נבחר', text); },
+      // "[גופן: Suez One]" - a Google font has no option in "סוג כתב"
+      setFontNote(text) { return this.setNoteTag('גופן', text); },
+      setNoteTag(tag, text) {
         const notes = [...form.querySelectorAll('input.clsTextChooseProduct, textarea.clsTextChooseProduct')]
           .find(i => (i.getAttribute('property_name') || '').trim().indexOf('הערות') === 0);
         if (!notes) return false;
-        const MARK_RE = /\s*\[עיצוב[^\]]*\]\s*$/, TAG_RE = /\s*\[צבע נבחר:[^\]]*\]/g;
+        const MARK_RE = /\s*\[עיצוב[^\]]*\]\s*$/, TAG_RE = new RegExp('\\s*\\[' + tag + ':[^\\]]*\\]', 'g');
         const mark = (notes.value.match(MARK_RE) || [''])[0].trim();
+        const had = TAG_RE.test(notes.value); TAG_RE.lastIndex = 0;
+        if (!text && !had) return true;
         const base = notes.value.replace(MARK_RE, '').replace(TAG_RE, '').trim();
         const max = parseInt(notes.getAttribute('maxlength'), 10) || 0;
-        const parts = [base, text ? `[צבע נבחר: ${text}]` : '', mark].filter(Boolean);
+        const parts = [base, text ? `[${tag}: ${text}]` : '', mark].filter(Boolean);
         let v = parts.join(' ');
         if (max && v.length > max) v = [base, mark].filter(Boolean).join(' ');
         if (notes.value !== v) { notes.value = v; fire(notes); }
@@ -1249,6 +1338,11 @@
     <h2>טקסט</h2>
     <div class="dhe-fonts" data-el="fontChips" role="group" aria-label="גופן"></div>
     ${fontScrollBar()}
+    <button class="dhe-btn dhe-more-btn" data-el="btnMoreFonts" type="button" aria-expanded="false">עוד גופנים (${FONTS.filter(f => f.google).length})</button>
+    <div class="dhe-more" data-el="moreFonts" hidden>
+      <div class="dhe-more-tabs" data-el="moreTabs" role="group" aria-label="שפת הגופן"><button type="button" data-lang="he">עברית</button><button type="button" data-lang="en">English</button></div>
+      <div class="dhe-more-grid" data-el="moreGrid" role="group" aria-label="עוד גופנים"></div>
+    </div>
     <div class="dhe-row">
       <button class="dhe-btn" data-el="btnEditTxt" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> עריכת הטקסט</button>
       <button class="dhe-btn danger" data-el="tDelete" type="button">מחיקה</button>
@@ -1911,35 +2005,79 @@
       afterChange(true);
     });
 
+    async function pickFont(f, b) {
+      const m = activeModel();
+      if (!m || m.type !== 'text') return;
+      if (!EE.hasFont(f.id)) {
+        b.classList.add('loading');
+        try { await ensureFont(f.id); } catch (e) { toast('לא הצלחתי לטעון את הגופן. נסו שוב.'); return; } finally { b.classList.remove('loading'); }
+        if (activeModel() !== m) return;
+      }
+      m.font = f.id;
+      lastFont = f.id;
+      if (editingId === m.id) E.editTa.style.fontFamily = `"dh-${f.id}", system-ui, sans-serif`;
+      const { shrunk } = placeObject(m, { select: true });
+      if (shrunk) toast('הטקסט הוקטן כדי להיכנס לאזור החריטה');
+      if (f.google && !E.fontChips.querySelector(`[data-font="${f.id}"]`)) buildFontChips(m);
+      syncPanel(false);
+      afterChange(true);
+    }
+
+    function fontChip(f) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'dhe-chip';
+      b.dataset.font = f.id;
+      b.innerHTML = '<span class="sample"></span><span class="name"></span>';
+      b.querySelector('.sample').style.fontFamily = `"dh-${f.id}", system-ui, sans-serif`;
+      b.addEventListener('click', () => pickFont(f, b));
+      return b;
+    }
+
+    // ---- "עוד גופנים": the Google Fonts selection. Each font file loads only
+    // when its button scrolls into view (or is picked).
+    let moreTab = null, moreSeen = null;
+    const hasHebrew = t => /[א-ת]/.test(t || '');
+    function toggleMoreFonts(open) {
+      E.moreFonts.hidden = !open;
+      E.btnMoreFonts.setAttribute('aria-expanded', String(open));
+      E.btnMoreFonts.textContent = open ? 'סגירת הגופנים הנוספים' : `עוד גופנים (${FONTS.filter(f => f.google).length})`;
+      if (moreSeen) { moreSeen.disconnect(); moreSeen = null; }
+      if (!open) return;
+      const o = activeModel();
+      buildMoreFonts(o && o.text.trim() && !hasHebrew(o.text) ? 'en' : 'he');
+    }
+    function buildMoreFonts(tab) {
+      moreTab = tab;
+      for (const b of E.moreTabs.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.lang === tab));
+      if (moreSeen) moreSeen.disconnect();
+      E.moreGrid.innerHTML = '';
+      E.moreGrid.scrollTop = 0;
+      const load = id => ensureFont(id).then(() => { const o = activeModel(); if (o && o.type === 'text') updateFontChips(o); })
+        .catch(() => { const b = E.moreGrid.querySelector(`[data-font="${id}"]`); if (b) b.classList.remove('loading'); });
+      moreSeen = 'IntersectionObserver' in window ? new IntersectionObserver(es => {
+        for (const e of es) if (e.isIntersecting) { moreSeen.unobserve(e.target); load(e.target.dataset.font); }
+      }, { root: E.moreGrid, rootMargin: '80px' }) : null;
+      for (const f of FONTS) {
+        if (!f.google || !!f.en !== (tab === 'en')) continue;
+        const b = fontChip(f);
+        E.moreGrid.appendChild(b);
+        if (moreSeen) moreSeen.observe(b); else load(f.id);
+      }
+      const o = activeModel();
+      if (o && o.type === 'text') updateFontChips(o);
+    }
+
     function buildFontChips(o) {
       E.fontChips.innerHTML = '';
       const rowHe = document.createElement('div'); rowHe.className = 'dhe-font-row';
       const rowEn = document.createElement('div'); rowEn.className = 'dhe-font-row';
       E.fontChips.append(rowHe, rowEn);   // Hebrew on top, English below
-      for (const f of FONTS) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'dhe-chip';
-        b.dataset.font = f.id;
-        b.innerHTML = '<span class="sample"></span><span class="name"></span>';
-        b.querySelector('.sample').style.fontFamily = `"dh-${f.id}", system-ui, sans-serif`;
-        b.addEventListener('click', async () => {
-          const m = activeModel();
-          if (!m || m.type !== 'text') return;
-          if (!EE.hasFont(f.id)) {
-            b.classList.add('loading');
-            try { await ensureFont(f.id); } catch (e) { toast('לא הצלחתי לטעון את הגופן. נסו שוב.'); return; } finally { b.classList.remove('loading'); }
-            if (activeModel() !== m) return;
-          }
-          m.font = f.id;
-          lastFont = f.id;
-          if (editingId === m.id) E.editTa.style.fontFamily = `"dh-${f.id}", system-ui, sans-serif`;
-          const { shrunk } = placeObject(m, { select: true });
-          if (shrunk) toast('הטקסט הוקטן כדי להיכנס לאזור החריטה');
-          syncPanel(false);
-          afterChange(true);
-        });
-        (/^en/.test(f.id) ? rowEn : rowHe).appendChild(b);
+      // Google fonts already used in this design come first in their row
+      const used = new Set(allObjects().filter(x => x.type === 'text').map(x => x.font));
+      used.add(o.font);
+      for (const f of FONTS.filter(x => x.google && used.has(x.id)).concat(FONTS.filter(x => !x.google))) {
+        (f.en ? rowEn : rowHe).appendChild(fontChip(f));
       }
       updateFontChips(o);
       const on = E.fontChips.querySelector(`[data-font="${o.font}"]`);
@@ -1954,19 +2092,18 @@
     function updateFontChips(o) {
       if (!o || o.type !== 'text') return;
       const line = (o.text.split('\n').find(l => l.trim()) || '').trim();
-      const heChars = [...line].filter(c => /[֐-׿]/.test(c));
-      const enChars = [...line].filter(c => /[A-Za-z]/.test(c));
-      const heSample = (heChars.length ? heChars : [...'אבג']).slice(0, 12).join('');
-      const enSample = (enChars.length ? enChars : [...'Abc']).slice(0, 12).join('');
+      const only = re => [...line.replace(re, ' ').replace(/ +/g, ' ').trim()].slice(0, 12).join('').trim();
+      const heSample = only(/[^\u0590-\u05FF ]/g) || 'אבג';
+      const enSample = only(/[^A-Za-z ]/g) || 'Abc';
       const clean = EE.cleanText(o.text);
-      for (const b of E.fontChips.querySelectorAll('.dhe-chip')) {
+      for (const b of [...E.fontChips.querySelectorAll('.dhe-chip'), ...E.moreGrid.querySelectorAll('.dhe-chip')]) {
         const f = FONTS.find(x => x.id === b.dataset.font);
         const loaded = EE.hasFont(f.id);
         const miss = loaded && EE.checkChars(clean, EE.getFont(f.id)).missing.length > 0;
         b.classList.toggle('warn', miss);
         b.classList.toggle('loading', !loaded);
         b.setAttribute('aria-pressed', String(o.font === f.id));
-        b.querySelector('.sample').textContent = /^en/.test(f.id) ? enSample : heSample;
+        b.querySelector('.sample').textContent = f.en ? enSample : heSample;
         b.querySelector('.name').textContent = miss ? f.label + ' · חסרות אותיות' : f.label;
         b.title = miss ? 'בגופן הזה חסרות חלק מהאותיות שכתבתם' : f.label;
       }
@@ -2297,7 +2434,8 @@
         else bridge.writeFields(s.textFields.filter(n => !busy.has(n)), []);
       }
       const first = inUse().map(s => textObjs(s)[0]).find(Boolean);
-      if (first) bridge.selectFont(fontLabel(first.font));
+      if (first) { const f = FONTS.find(x => x.id === first.font) || {}; bridge.selectFont(f.near || f.label || first.font); }
+      bridge.setFontNote([...new Set(inUse().flatMap(s => textObjs(s)).filter(o => o.text.trim()).map(o => FONTS.find(f => f.id === o.font)).filter(f => f && f.google).map(f => f.label))].join(', '));
       const syms = [];
       for (const o of allObjects()) {
         const opt = o.type === 'symbol' && SYMBOL_OPTION[o.symbol];
@@ -2683,6 +2821,8 @@
     function wire() {
       for (const b of all('[data-nudge]')) holdRepeat(b, () => nudge(b.dataset.nudge), () => { const fo = canvas.getActiveObject(); if (fo) commitMove(fo); });
       for (const b of all('[data-size]')) holdRepeat(b, () => resizeStep(b.dataset.size === 'up' ? 1.1 : 1 / 1.1), () => afterChange(true));
+      E.btnMoreFonts.addEventListener('click', () => toggleMoreFonts(E.moreFonts.hidden));
+      E.moreTabs.addEventListener('click', e => { const b = e.target.closest('button'); if (b) buildMoreFonts(b.dataset.lang); });
       // gentle font scrollbar: reflect the strip's scroll and drag it to move
       E.fontChips.addEventListener('scroll', () => {
         const st = fontScrollState();
@@ -2808,7 +2948,7 @@
       syncToPage();
       if (isSaved()) bridge.setDesignField(designFieldText(savedId), designMeta(savedId));
       // the other fonts load in the background
-      for (const f of FONTS) ensureFont(f.id).then(() => { const o = activeModel(); if (o && o.type === 'text') updateFontChips(o); }).catch(() => {});
+      for (const f of FONTS.filter(x => !x.google)) ensureFont(f.id).then(() => { const o = activeModel(); if (o && o.type === 'text') updateFontChips(o); }).catch(() => {});
     }
 
     const api = {

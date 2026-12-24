@@ -33,21 +33,8 @@
     return 'https://dan-harita-api.onrender.com';
   }());
 
-  // The same font files the current preview uses. `label` is the exact text
-  // of the matching option in "סוג כתב".
-  const FONT_BASE = 'https://danharita.github.io/custom-fonts/';
-  const FONTS = [
-    { id: 'david', label: 'דפוס דוד', file: 'DAVID.TTF' },
-    { id: 'stam', label: 'גוטמן סתם', file: 'STAM.TTF' },
-    { id: 'ktavyad', label: 'כתב יד', file: 'KTAVYADCLM-BOLDITALIC.OTF' },
-    { id: 'anka', label: 'כתב יד אנקה', file: 'ANKACLM-BOLD.OTF' },
-    { id: 'gyad', label: 'גוטמן ברש', file: 'GYADBR.TTF' },
-    { id: 'en1', label: 'English 1', file: 'Times New Roman Bold.ttf' },
-    { id: 'en2', label: 'English 2', file: 'Lucida Calligraphy Font.ttf' },
-    { id: 'en3', label: 'English 3', file: 'Goldie Boxing.ttf' },
-    { id: 'en4', label: 'English 4 (כתב מחובר)', file: 'Madina.ttf' },
-    { id: 'en5', label: 'English 5 Segoe', file: 'segoepr.ttf' },
-  ];
+  // The ten site fonts plus the Google Fonts selection: see fonts.js.
+  const FONTS = window.DH_FONTS;
   const DEFAULT_FONT = 'david';
 
   // Symbol id -> exact option name in "סמלים לבחירה" on the product page.
@@ -231,8 +218,8 @@
     if (!fontJobs[id]) {
       const f = FONTS.find(x => x.id === id);
       fontJobs[id] = (async () => {
-        const res = await fetch(FONT_BASE + f.file.split('/').map(encodeURIComponent).join('/'));
-        if (!res.ok) throw new Error('font ' + f.file + ' ' + res.status);
+        const res = await fetch(f.url);
+        if (!res.ok) throw new Error('font ' + f.label + ' ' + res.status);
         const buf = await res.arrayBuffer();
         EE.loadFont(id, buf.slice(0));
         try {
@@ -458,15 +445,20 @@
       // "[צבע נבחר: כחול]" in the notes field, for a choice that asks the
       // customer to write the colour there. Sits before the design marker; the
       // customer's own notes stay as they are.
-      setColorNote(text) {
+      setColorNote(text) { return this.setNoteTag('צבע נבחר', text); },
+      // "[גופן: Suez One]" - a Google font has no option in "סוג כתב"
+      setFontNote(text) { return this.setNoteTag('גופן', text); },
+      setNoteTag(tag, text) {
         const notes = [...form.querySelectorAll('input.clsTextChooseProduct, textarea.clsTextChooseProduct')]
           .find(i => (i.getAttribute('property_name') || '').trim().indexOf('הערות') === 0);
         if (!notes) return false;
-        const MARK_RE = /\s*\[עיצוב[^\]]*\]\s*$/, TAG_RE = /\s*\[צבע נבחר:[^\]]*\]/g;
+        const MARK_RE = /\s*\[עיצוב[^\]]*\]\s*$/, TAG_RE = new RegExp('\\s*\\[' + tag + ':[^\\]]*\\]', 'g');
         const mark = (notes.value.match(MARK_RE) || [''])[0].trim();
+        const had = TAG_RE.test(notes.value); TAG_RE.lastIndex = 0;
+        if (!text && !had) return true;
         const base = notes.value.replace(MARK_RE, '').replace(TAG_RE, '').trim();
         const max = parseInt(notes.getAttribute('maxlength'), 10) || 0;
-        const parts = [base, text ? `[צבע נבחר: ${text}]` : '', mark].filter(Boolean);
+        const parts = [base, text ? `[${tag}: ${text}]` : '', mark].filter(Boolean);
         let v = parts.join(' ');
         if (max && v.length > max) v = [base, mark].filter(Boolean).join(' ');
         if (notes.value !== v) { notes.value = v; fire(notes); }
@@ -639,6 +631,11 @@
     <h2>טקסט</h2>
     <div class="dhe-fonts" data-el="fontChips" role="group" aria-label="גופן"></div>
     ${fontScrollBar()}
+    <button class="dhe-btn dhe-more-btn" data-el="btnMoreFonts" type="button" aria-expanded="false">עוד גופנים (${FONTS.filter(f => f.google).length})</button>
+    <div class="dhe-more" data-el="moreFonts" hidden>
+      <div class="dhe-more-tabs" data-el="moreTabs" role="group" aria-label="שפת הגופן"><button type="button" data-lang="he">עברית</button><button type="button" data-lang="en">English</button></div>
+      <div class="dhe-more-grid" data-el="moreGrid" role="group" aria-label="עוד גופנים"></div>
+    </div>
     <div class="dhe-row">
       <button class="dhe-btn" data-el="btnEditTxt" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> עריכת הטקסט</button>
       <button class="dhe-btn danger" data-el="tDelete" type="button">מחיקה</button>
@@ -1301,35 +1298,79 @@
       afterChange(true);
     });
 
+    async function pickFont(f, b) {
+      const m = activeModel();
+      if (!m || m.type !== 'text') return;
+      if (!EE.hasFont(f.id)) {
+        b.classList.add('loading');
+        try { await ensureFont(f.id); } catch (e) { toast('לא הצלחתי לטעון את הגופן. נסו שוב.'); return; } finally { b.classList.remove('loading'); }
+        if (activeModel() !== m) return;
+      }
+      m.font = f.id;
+      lastFont = f.id;
+      if (editingId === m.id) E.editTa.style.fontFamily = `"dh-${f.id}", system-ui, sans-serif`;
+      const { shrunk } = placeObject(m, { select: true });
+      if (shrunk) toast('הטקסט הוקטן כדי להיכנס לאזור החריטה');
+      if (f.google && !E.fontChips.querySelector(`[data-font="${f.id}"]`)) buildFontChips(m);
+      syncPanel(false);
+      afterChange(true);
+    }
+
+    function fontChip(f) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'dhe-chip';
+      b.dataset.font = f.id;
+      b.innerHTML = '<span class="sample"></span><span class="name"></span>';
+      b.querySelector('.sample').style.fontFamily = `"dh-${f.id}", system-ui, sans-serif`;
+      b.addEventListener('click', () => pickFont(f, b));
+      return b;
+    }
+
+    // ---- "עוד גופנים": the Google Fonts selection. Each font file loads only
+    // when its button scrolls into view (or is picked).
+    let moreTab = null, moreSeen = null;
+    const hasHebrew = t => /[א-ת]/.test(t || '');
+    function toggleMoreFonts(open) {
+      E.moreFonts.hidden = !open;
+      E.btnMoreFonts.setAttribute('aria-expanded', String(open));
+      E.btnMoreFonts.textContent = open ? 'סגירת הגופנים הנוספים' : `עוד גופנים (${FONTS.filter(f => f.google).length})`;
+      if (moreSeen) { moreSeen.disconnect(); moreSeen = null; }
+      if (!open) return;
+      const o = activeModel();
+      buildMoreFonts(o && o.text.trim() && !hasHebrew(o.text) ? 'en' : 'he');
+    }
+    function buildMoreFonts(tab) {
+      moreTab = tab;
+      for (const b of E.moreTabs.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.lang === tab));
+      if (moreSeen) moreSeen.disconnect();
+      E.moreGrid.innerHTML = '';
+      E.moreGrid.scrollTop = 0;
+      const load = id => ensureFont(id).then(() => { const o = activeModel(); if (o && o.type === 'text') updateFontChips(o); })
+        .catch(() => { const b = E.moreGrid.querySelector(`[data-font="${id}"]`); if (b) b.classList.remove('loading'); });
+      moreSeen = 'IntersectionObserver' in window ? new IntersectionObserver(es => {
+        for (const e of es) if (e.isIntersecting) { moreSeen.unobserve(e.target); load(e.target.dataset.font); }
+      }, { root: E.moreGrid, rootMargin: '80px' }) : null;
+      for (const f of FONTS) {
+        if (!f.google || !!f.en !== (tab === 'en')) continue;
+        const b = fontChip(f);
+        E.moreGrid.appendChild(b);
+        if (moreSeen) moreSeen.observe(b); else load(f.id);
+      }
+      const o = activeModel();
+      if (o && o.type === 'text') updateFontChips(o);
+    }
+
     function buildFontChips(o) {
       E.fontChips.innerHTML = '';
       const rowHe = document.createElement('div'); rowHe.className = 'dhe-font-row';
       const rowEn = document.createElement('div'); rowEn.className = 'dhe-font-row';
       E.fontChips.append(rowHe, rowEn);   // Hebrew on top, English below
-      for (const f of FONTS) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'dhe-chip';
-        b.dataset.font = f.id;
-        b.innerHTML = '<span class="sample"></span><span class="name"></span>';
-        b.querySelector('.sample').style.fontFamily = `"dh-${f.id}", system-ui, sans-serif`;
-        b.addEventListener('click', async () => {
-          const m = activeModel();
-          if (!m || m.type !== 'text') return;
-          if (!EE.hasFont(f.id)) {
-            b.classList.add('loading');
-            try { await ensureFont(f.id); } catch (e) { toast('לא הצלחתי לטעון את הגופן. נסו שוב.'); return; } finally { b.classList.remove('loading'); }
-            if (activeModel() !== m) return;
-          }
-          m.font = f.id;
-          lastFont = f.id;
-          if (editingId === m.id) E.editTa.style.fontFamily = `"dh-${f.id}", system-ui, sans-serif`;
-          const { shrunk } = placeObject(m, { select: true });
-          if (shrunk) toast('הטקסט הוקטן כדי להיכנס לאזור החריטה');
-          syncPanel(false);
-          afterChange(true);
-        });
-        (/^en/.test(f.id) ? rowEn : rowHe).appendChild(b);
+      // Google fonts already used in this design come first in their row
+      const used = new Set(allObjects().filter(x => x.type === 'text').map(x => x.font));
+      used.add(o.font);
+      for (const f of FONTS.filter(x => x.google && used.has(x.id)).concat(FONTS.filter(x => !x.google))) {
+        (f.en ? rowEn : rowHe).appendChild(fontChip(f));
       }
       updateFontChips(o);
       const on = E.fontChips.querySelector(`[data-font="${o.font}"]`);
@@ -1344,19 +1385,18 @@
     function updateFontChips(o) {
       if (!o || o.type !== 'text') return;
       const line = (o.text.split('\n').find(l => l.trim()) || '').trim();
-      const heChars = [...line].filter(c => /[֐-׿]/.test(c));
-      const enChars = [...line].filter(c => /[A-Za-z]/.test(c));
-      const heSample = (heChars.length ? heChars : [...'אבג']).slice(0, 12).join('');
-      const enSample = (enChars.length ? enChars : [...'Abc']).slice(0, 12).join('');
+      const only = re => [...line.replace(re, ' ').replace(/ +/g, ' ').trim()].slice(0, 12).join('').trim();
+      const heSample = only(/[^\u0590-\u05FF ]/g) || 'אבג';
+      const enSample = only(/[^A-Za-z ]/g) || 'Abc';
       const clean = EE.cleanText(o.text);
-      for (const b of E.fontChips.querySelectorAll('.dhe-chip')) {
+      for (const b of [...E.fontChips.querySelectorAll('.dhe-chip'), ...E.moreGrid.querySelectorAll('.dhe-chip')]) {
         const f = FONTS.find(x => x.id === b.dataset.font);
         const loaded = EE.hasFont(f.id);
         const miss = loaded && EE.checkChars(clean, EE.getFont(f.id)).missing.length > 0;
         b.classList.toggle('warn', miss);
         b.classList.toggle('loading', !loaded);
         b.setAttribute('aria-pressed', String(o.font === f.id));
-        b.querySelector('.sample').textContent = /^en/.test(f.id) ? enSample : heSample;
+        b.querySelector('.sample').textContent = f.en ? enSample : heSample;
         b.querySelector('.name').textContent = miss ? f.label + ' · חסרות אותיות' : f.label;
         b.title = miss ? 'בגופן הזה חסרות חלק מהאותיות שכתבתם' : f.label;
       }
@@ -1687,7 +1727,8 @@
         else bridge.writeFields(s.textFields.filter(n => !busy.has(n)), []);
       }
       const first = inUse().map(s => textObjs(s)[0]).find(Boolean);
-      if (first) bridge.selectFont(fontLabel(first.font));
+      if (first) { const f = FONTS.find(x => x.id === first.font) || {}; bridge.selectFont(f.near || f.label || first.font); }
+      bridge.setFontNote([...new Set(inUse().flatMap(s => textObjs(s)).filter(o => o.text.trim()).map(o => FONTS.find(f => f.id === o.font)).filter(f => f && f.google).map(f => f.label))].join(', '));
       const syms = [];
       for (const o of allObjects()) {
         const opt = o.type === 'symbol' && SYMBOL_OPTION[o.symbol];
@@ -2073,6 +2114,8 @@
     function wire() {
       for (const b of all('[data-nudge]')) holdRepeat(b, () => nudge(b.dataset.nudge), () => { const fo = canvas.getActiveObject(); if (fo) commitMove(fo); });
       for (const b of all('[data-size]')) holdRepeat(b, () => resizeStep(b.dataset.size === 'up' ? 1.1 : 1 / 1.1), () => afterChange(true));
+      E.btnMoreFonts.addEventListener('click', () => toggleMoreFonts(E.moreFonts.hidden));
+      E.moreTabs.addEventListener('click', e => { const b = e.target.closest('button'); if (b) buildMoreFonts(b.dataset.lang); });
       // gentle font scrollbar: reflect the strip's scroll and drag it to move
       E.fontChips.addEventListener('scroll', () => {
         const st = fontScrollState();
@@ -2198,7 +2241,7 @@
       syncToPage();
       if (isSaved()) bridge.setDesignField(designFieldText(savedId), designMeta(savedId));
       // the other fonts load in the background
-      for (const f of FONTS) ensureFont(f.id).then(() => { const o = activeModel(); if (o && o.type === 'text') updateFontChips(o); }).catch(() => {});
+      for (const f of FONTS.filter(x => !x.google)) ensureFont(f.id).then(() => { const o = activeModel(); if (o && o.type === 'text') updateFontChips(o); }).catch(() => {});
     }
 
     const api = {
