@@ -154,6 +154,7 @@
 .dhe .dhe-sym[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .dhe.dhe-sym-open .dhe-toolbar, .dhe.dhe-sym-open .dhe-readout,
 .dhe.dhe-sym-open [data-el="panelText"], .dhe.dhe-sym-open [data-el="panelSym"], .dhe.dhe-sym-open [data-el="panelImg"] { display: none; }
+.dhe .dhe-credits { display: block; margin-top: 6px; font-size: 11.5px; color: var(--muted); text-align: center; }
 .dhe .dhe-sym:hover { border-color: var(--accent); }
 
 .dhe .dhe-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -188,6 +189,8 @@
   .dhe .dhe-fontscroll { margin-top: 2px; }
   .dhe .dhe-more-btn { min-height: 42px; font-size: 15px; }
   .dhe .dhe-more-grid { gap: 4px; }
+  .dhe .dhe-symbols { gap: 4px; }
+  .dhe .dhe-sym { min-height: 41px; padding: 4px; }
   .dhe .dhe-more-grid .dhe-chip { min-height: 35px; padding: 1px 4px; }
   .dhe .dhe-more-grid .dhe-chip .sample { font-size: 16px; }
   .dhe .dhe-size button { width: 50px; min-height: 42px; font-size: 26px; }

@@ -9,7 +9,17 @@
 
   const EE = window.EngraveEngine;
   const SYMBOLS = window.DEMO_SYMBOLS;
-  const CATEGORIES = window.DH_SYMBOL_CATEGORIES;
+  // The symbol library is big, so it is fetched only when it is needed.
+  const HERE = ((document.currentScript && document.currentScript.src) || 'https://danharita.github.io/harita-editor/editor.js').replace(/editor\.js.*$/, '');
+  let iconsReady = null;
+  function ensureIcons() {
+    if (!iconsReady) {
+      iconsReady = window.DH_SYMBOL_CATEGORIES ? Promise.resolve() : loadScript({ has: () => !!window.DH_SYMBOL_CATEGORIES, src: HERE + 'src/icons.js?v=' + VERSION });
+      iconsReady.catch(() => { iconsReady = null; });
+    }
+    return iconsReady;
+  }
+  const categories = () => window.DH_SYMBOL_CATEGORIES || [];
   const CSS_TEXT = '/*__CSS__*/';
   const VERSION = '/*__VER__*/';
 
@@ -627,8 +637,9 @@
     <input type="file" data-el="imgFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
   </div>
   <section class="dhe-panel" data-el="symPanel" aria-label="בחירת סמל" hidden>
-    <div class="dhe-more-tabs dhe-sym-tabs" data-el="symTabs" role="group" aria-label="קטגוריות סמלים">${CATEGORIES.map(c => `<button type="button" data-cat="${c.id}">${c.label}</button>`).join('')}<button type="button" data-close="1">סגירה</button></div>
+    <div class="dhe-more-tabs dhe-sym-tabs" data-el="symTabs" role="group" aria-label="קטגוריות סמלים"><button type="button" data-close="1">סגירה</button></div>
     <div class="dhe-symbols" data-el="symGrid"></div>
+    <a class="dhe-credits" href="${HERE}credits.html" target="_blank" rel="noopener">סמלים: קרדיטים ורישיון</a>
   </section>
   <section class="dhe-panel" data-el="panelEmpty"><p class="dhe-hint">הקישו על הטקסט שעל המוצר כדי לכתוב ולערוך אותו. גררו בכל מקום על התמונה כדי להזיז, וצבטו בשתי אצבעות כדי לשנות גודל.</p></section>
   <section class="dhe-panel" data-el="panelText" hidden>
@@ -1474,7 +1485,7 @@
       symCat = cat;
       for (const b of E.symTabs.querySelectorAll('[data-cat]')) b.setAttribute('aria-pressed', String(b.dataset.cat === cat));
       E.symGrid.innerHTML = '';
-      for (const id of CATEGORIES.find(c => c.id === cat).symbols) {
+      for (const id of categories().find(c => c.id === cat).symbols) {
         const sym = SYMBOLS.find(x => x.id === id);
         if (!sym) continue;
         const btn = document.createElement('button');
@@ -1508,8 +1519,19 @@
       root.classList.toggle('dhe-sym-open', open);
       E.btnAddSym.setAttribute('aria-expanded', String(open));
       if (!open) return;
-      const own = swapObj && CATEGORIES.find(c => c.symbols.includes(swapObj.symbol));
-      buildSymGrid(own ? own.id : symCat || firstCategory());
+      const own = swapObj && categories().find(c => c.symbols.includes(swapObj.symbol));
+      showSymbols(own && own.id);
+    }
+    async function showSymbols(cat) {
+      if (!categories().length) {
+        E.symGrid.textContent = 'טוען סמלים…';
+        try { await ensureIcons(); } catch (e) { E.symGrid.textContent = 'הסמלים לא נטענו. סגרו ונסו שוב.'; return; }
+        if (E.symPanel.hidden) return;
+      }
+      if (!E.symTabs.querySelector('[data-cat]')) {
+        E.symTabs.insertAdjacentHTML('afterbegin', categories().map(c => `<button type="button" data-cat="${c.id}">${c.label}</button>`).join(''));
+      }
+      buildSymGrid(cat || symCat || firstCategory());
       showWithProduct(E.symPanel);
     }
     function pickSymbol(sym) {
@@ -2605,6 +2627,10 @@
       if (!SURFACES.length) throw new Error('no surfaces');
       session.surfaces = SURFACES;
       bridge.enter(SURFACES);
+      // a saved draft with a library symbol needs the library before it opens
+      try {
+        if (/"symbol":"[a-z]_/.test(localStorage.getItem('dh-editor-v1:' + bridge.productId) || '')) await ensureIcons();
+      } catch (e) { /* the draft is then ignored */ }
       const editor = createEditor({ SURFACES, bridge, test: !!ctx.test, root, onClose: close });
       session.editor = editor;
       await editor.start();

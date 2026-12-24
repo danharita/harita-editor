@@ -1,5 +1,6 @@
 // Builds the editor from source (this src/ folder) into the repo root:
 //   ../editor.js    engine + symbols + editor (CSS inside), loaded on demand
+//   (icons.js, the symbol library, is served from src/ and loaded when needed)
 //   ../loader.js    the small loader added to the 2all product-page template
 // and, for local testing, dist/snippet.html and mock/product.html.
 //
@@ -16,7 +17,7 @@ const BASE = process.env.DH_BASE || 'https://danharita.github.io/harita-editor/'
 
 const css = R('editor.css').replace(/\s*\n\s*/g, ' ').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 const app = R('editor-app.js').replace("'/*__CSS__*/'", () => `'${css}'`).replace("'/*__VER__*/'", `'${VER}'`);
-const editor = `/* Dan Harita design editor ${VER} */\n` + R('engine.js') + '\n' + R('symbols.js') + '\n' + R('icons.js') + '\n' + R('fonts.js') + '\n' + app;
+const editor = `/* Dan Harita design editor ${VER} */\n` + R('engine.js') + '\n' + R('symbols.js') + '\n' + R('fonts.js') + '\n' + app;
 fs.writeFileSync(path.join(ROOT, 'editor.js'), editor);
 
 const loaderFor = base => R('loader.js').replace('__BASE__', base).replace('__VER__', VER);
