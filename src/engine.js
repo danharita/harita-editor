@@ -271,8 +271,14 @@
       const parts = [];
       if (line.length) {
         for (const r of visualRuns(line)) {
-          const o = { kerning: !r.rtl, features: { liga: !r.rtl, rlig: !r.rtl } };
-          parts.push({ path: font.getPath(r.text, x, 0, size, o) });
+          let o = { kerning: !r.rtl, features: { liga: !r.rtl, rlig: !r.rtl } }, path;
+          // some fonts hold ligature tables opentype.js can't read and throws on:
+          // the same letters are drawn without joining them
+          try { path = font.getPath(r.text, x, 0, size, o); } catch (e) {
+            o = { kerning: false, features: { liga: false, rlig: false } };
+            path = font.getPath(r.text, x, 0, size, o);
+          }
+          parts.push({ path });
           x += font.getAdvanceWidth(r.text, size, o);
         }
       }
