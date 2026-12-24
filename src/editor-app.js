@@ -1484,6 +1484,8 @@
         btn.title = sym.label;
         btn.setAttribute('aria-label', sym.label);
         btn.innerHTML = symIcon(sym);
+        // not everyone knows the zodiac signs by sight
+        if (cat === 'zodiac') { const n = document.createElement('span'); n.textContent = sym.label.replace('מזל ', ''); btn.appendChild(n); }
         btn.addEventListener('click', () => pickSymbol(sym));
         E.symGrid.appendChild(btn);
       }

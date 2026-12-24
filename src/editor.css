@@ -144,12 +144,13 @@
 .dhe .dhe-seg button + button { border-inline-start: 1px solid var(--line); }
 .dhe .dhe-seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 /* symbol picker: same idea as "more fonts" */
-.dhe .dhe-sym-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin-bottom: 6px; }
-.dhe .dhe-sym-tabs button { min-height: 34px; padding: 0 2px; font-size: 14px; }
-.dhe .dhe-sym-tabs [data-close] { background: var(--surface-2); }
+.dhe .dhe-sym-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; margin-bottom: 6px; }
+.dhe .dhe-sym-tabs button { min-height: 34px; padding: 0 1px; font-size: 13.5px; }
+.dhe .dhe-sym-tabs [data-close] { grid-column: span 2; background: var(--surface-2); }
 .dhe .dhe-symbols { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 5px; }
 .dhe .dhe-sym { min-width: 0; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); padding: 5px; display: grid; place-items: center; cursor: pointer; }
 .dhe .dhe-sym svg { width: 30px; height: 30px; color: var(--ink); }
+.dhe .dhe-sym span { font-size: 12px; line-height: 1.2; color: var(--ink); }
 .dhe .dhe-sym[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .dhe.dhe-sym-open .dhe-toolbar, .dhe.dhe-sym-open .dhe-readout,
 .dhe.dhe-sym-open [data-el="panelText"], .dhe.dhe-sym-open [data-el="panelSym"], .dhe.dhe-sym-open [data-el="panelImg"] { display: none; }
