@@ -631,9 +631,9 @@
     <h2>טקסט</h2>
     <div class="dhe-fonts" data-el="fontChips" role="group" aria-label="גופן"></div>
     ${fontScrollBar()}
-    <button class="dhe-btn dhe-more-btn" data-el="btnMoreFonts" type="button" aria-expanded="false">עוד גופנים (${FONTS.filter(f => f.google).length})</button>
+    <button class="dhe-btn dhe-more-btn" data-el="btnMoreFonts" type="button" aria-expanded="false">עוד גופנים</button>
     <div class="dhe-more" data-el="moreFonts" hidden>
-      <div class="dhe-more-tabs" data-el="moreTabs" role="group" aria-label="שפת הגופן"><button type="button" data-lang="he">עברית</button><button type="button" data-lang="en">English</button></div>
+      <div class="dhe-more-tabs" data-el="moreTabs" role="group" aria-label="שפת הגופן"><button type="button" data-lang="he">עברית</button><button type="button" data-lang="en">English</button><button type="button" data-close="1">סגירה</button></div>
       <div class="dhe-more-grid" data-el="moreGrid" role="group" aria-label="עוד גופנים"></div>
     </div>
     <div class="dhe-row">
@@ -1332,17 +1332,24 @@
     let moreTab = null, moreSeen = null;
     const hasHebrew = t => /[א-ת]/.test(t || '');
     function toggleMoreFonts(open) {
+      if (open === !E.moreFonts.hidden) return;
       E.moreFonts.hidden = !open;
+      // while open, everything between the product and the fonts steps aside
+      root.classList.toggle('dhe-more-open', open);
       E.btnMoreFonts.setAttribute('aria-expanded', String(open));
-      E.btnMoreFonts.textContent = open ? 'סגירת הגופנים הנוספים' : `עוד גופנים (${FONTS.filter(f => f.google).length})`;
       if (moreSeen) { moreSeen.disconnect(); moreSeen = null; }
-      if (!open) return;
+      if (!open) { syncFontScroll(); return; }
+      endEdit();                       // closes the keyboard and uncovers the product
       const o = activeModel();
       buildMoreFonts(o && o.text.trim() && !hasHebrew(o.text) ? 'en' : 'he');
+      // the product and the fonts on one screen, once: after this, trying
+      // fonts needs no scrolling
+      const top = E.stageWrap.getBoundingClientRect().top;
+      if (top < 0 || E.moreFonts.getBoundingClientRect().bottom > window.innerHeight - 110) window.scrollBy({ top: top - 6, behavior: 'smooth' });
     }
     function buildMoreFonts(tab) {
       moreTab = tab;
-      for (const b of E.moreTabs.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.lang === tab));
+      for (const b of E.moreTabs.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === tab));
       if (moreSeen) moreSeen.disconnect();
       E.moreGrid.innerHTML = '';
       E.moreGrid.scrollTop = 0;
@@ -1350,9 +1357,10 @@
         .catch(() => { const b = E.moreGrid.querySelector(`[data-font="${id}"]`); if (b) b.classList.remove('loading'); });
       moreSeen = 'IntersectionObserver' in window ? new IntersectionObserver(es => {
         for (const e of es) if (e.isIntersecting) { moreSeen.unobserve(e.target); load(e.target.dataset.font); }
-      }, { root: E.moreGrid, rootMargin: '80px' }) : null;
+      }, { root: E.moreGrid, rootMargin: '200px' }) : null;
       for (const f of FONTS) {
-        if (!f.google || !!f.en !== (tab === 'en')) continue;
+        if (!f.google || f.dropped || !!f.en !== (tab === 'en')) continue;
+        if (f.minMm && surf().areaMm.h < f.minMm * 2.5) continue;   // needs large letters
         const b = fontChip(f);
         E.moreGrid.appendChild(b);
         if (moreSeen) moreSeen.observe(b); else load(f.id);
@@ -1396,7 +1404,9 @@
         b.classList.toggle('warn', miss);
         b.classList.toggle('loading', !loaded);
         b.setAttribute('aria-pressed', String(o.font === f.id));
-        b.querySelector('.sample').textContent = f.en ? enSample : heSample;
+        // the compact grid has room for about nine letters: whole words first
+        const full = f.en ? enSample : heSample;
+        b.querySelector('.sample').textContent = E.moreGrid.contains(b) && full.length > 9 ? (full.slice(0, 10).replace(/ \S*$/, '').slice(0, 9)) : full;
         b.querySelector('.name').textContent = miss ? f.label + ' · חסרות אותיות' : f.label;
         b.title = miss ? 'בגופן הזה חסרות חלק מהאותיות שכתבתם' : f.label;
       }
@@ -1408,6 +1418,7 @@
       E.quick.hidden = !o;
       E.panelEmpty.hidden = !!o;
       E.panelText.hidden = !(o && o.type === 'text');
+      if (E.panelText.hidden) toggleMoreFonts(false);
       E.panelSym.hidden = !(o && o.type === 'symbol');
       E.panelImg.hidden = !(o && o.type === 'image');
       // Selecting/tapping any object collapses the "בחרו סמל" picker grid,
@@ -1691,7 +1702,8 @@
           const lay = layoutFor(o);
           const short = [...o.text.replace(/\n/g, ' ')].slice(0, 18).join('');
           if (lay.missing.length) issues.push({ id: o.id, surf: s.key, msg: `${s.label}: בגופן "${fontLabel(o.font)}" אין את התווים ${lay.missing.join(' ')}. בחרו גופן אחר או מחקו אותם.` });
-          if (lay.letterHeightMm < s.minLetterMm) issues.push({ id: o.id, surf: s.key, msg: `${s.label}: "${short}" קטן מדי לחריטה. גובה האות ${fmt(lay.letterHeightMm)} מ״מ, והמינימום הוא ${s.minLetterMm} מ״מ.` });
+          const need = Math.max(s.minLetterMm, (FONTS.find(f => f.id === o.font) || {}).minMm || 0);
+          if (lay.letterHeightMm < need) issues.push({ id: o.id, surf: s.key, msg: `${s.label}: "${short}" קטן מדי לחריטה${need > s.minLetterMm ? ' בגופן הזה' : ''}. גובה האות ${fmt(lay.letterHeightMm)} מ״מ, והמינימום הוא ${need} מ״מ.` });
         }
         if (!texts && s.requiresText) issues.push({ surf: s.key, need: true, msg: `${s.label}: חסר טקסט לחריטה.` });
         if (s.colors && !state.surfaces[s.key].color && surfaceHasContent(s)) issues.push({ surf: s.key, need: true, msg: `${plainLabel(s)}: בחרו צבע.` });
@@ -2115,7 +2127,7 @@
       for (const b of all('[data-nudge]')) holdRepeat(b, () => nudge(b.dataset.nudge), () => { const fo = canvas.getActiveObject(); if (fo) commitMove(fo); });
       for (const b of all('[data-size]')) holdRepeat(b, () => resizeStep(b.dataset.size === 'up' ? 1.1 : 1 / 1.1), () => afterChange(true));
       E.btnMoreFonts.addEventListener('click', () => toggleMoreFonts(E.moreFonts.hidden));
-      E.moreTabs.addEventListener('click', e => { const b = e.target.closest('button'); if (b) buildMoreFonts(b.dataset.lang); });
+      E.moreTabs.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { if (b.dataset.close) toggleMoreFonts(false); else buildMoreFonts(b.dataset.lang); } });
       // gentle font scrollbar: reflect the strip's scroll and drag it to move
       E.fontChips.addEventListener('scroll', () => {
         const st = fontScrollState();
