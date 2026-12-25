@@ -59,7 +59,9 @@
     ['g_orbitron', 'Orbitron', 'en', 'print', 'orbitron@0.4.2/700Bold/Orbitron_700Bold.ttf'],
     ['g_black_ops_one', 'Black Ops One', 'en', 'print', 'black-ops-one@0.4.1/400Regular/BlackOpsOne_400Regular.ttf'],
     ['g_bangers', 'Bangers', 'en', 'print', 'bangers@0.4.1/400Regular/Bangers_400Regular.ttf'],
+    ['g_ribeye', 'Ribeye', 'en', 'serif', 'ribeye@0.4.1/400Regular/Ribeye_400Regular.ttf'],   // the closest free one to Algerian
     ['g_rye', 'Rye', 'en', 'serif', 'rye@0.4.1/400Regular/Rye_400Regular.ttf', 6],
+    ['g_manufacturing_consent', 'Manufacturing Consent', 'en', 'serif', 'manufacturing-consent@0.4.0/400Regular/ManufacturingConsent_400Regular.ttf', 7],   // Old English
     ['g_pirata_one', 'Pirata One', 'en', 'serif', 'pirata-one@0.4.1/400Regular/PirataOne_400Regular.ttf'],
     ['g_uncial_antiqua', 'Uncial Antiqua', 'en', 'serif', 'uncial-antiqua@0.4.1/400Regular/UncialAntiqua_400Regular.ttf'],
     ['g_marck_script', 'Marck Script', 'ru', 'script', 'marck-script@0.4.1/400Regular/MarckScript_400Regular.ttf'],
