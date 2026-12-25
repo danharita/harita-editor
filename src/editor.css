@@ -221,6 +221,71 @@
   .dhe.dhe-studio > .dhe-stage-wrap { grid-column: 1; grid-row: 1 / span 6; align-content: start; }
   .dhe .dhe-studio-save { margin: 0; padding: 8px 0; }
 }
+/* studio: text round a circle */
+.dhe .dhe-arc { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.dhe .dhe-arc .dhe-seg button { min-height: 34px; padding: 0 9px; white-space: nowrap; font-size: 13.5px; }
+.dhe .dhe-arc > span { display: inline-flex; gap: 10px; }
+.dhe .dhe-arc label { display: inline-flex; gap: 5px; align-items: center; margin: 0; font-size: 13.5px; font-weight: 400; color: var(--muted); }
+.dhe .dhe-arc input { width: 54px; min-height: 34px; border: 1px solid var(--line); border-radius: 8px; padding: 0 4px; text-align: center; font-size: 15px; background: var(--surface); }
+.dhe .dhe-arc small { flex-basis: 100%; font-size: 12.5px; color: var(--muted); }
+/* studio: the customer's picture */
+.dhe .dhe-ai { display: flex; flex-wrap: wrap; gap: 6px; }
+.dhe .dhe-ai .dhe-btn { flex: 1 1 auto; min-height: 40px; padding: 0 10px; font-size: 14.5px; }
+.dhe .dhe-ink { display: flex; gap: 14px; align-items: center; font-size: 13.5px; color: var(--muted); }
+.dhe .dhe-ink label { display: flex; gap: 7px; align-items: center; margin: 0; font-weight: 400; }
+.dhe .dhe-ink label:first-child { flex: 1; }
+.dhe .dhe-ink input { accent-color: var(--accent); margin: 0; }
+.dhe .dhe-ink input[type="range"] { flex: 1; min-width: 60px; }
+.dhe .dhe-ink input[type="checkbox"] { width: 18px; height: 18px; }
+/* studio on a computer: product, text and fonts, symbols - all open, side by side */
+.dhe.dhe-desk { grid-template-columns: minmax(0, 1fr) clamp(400px, 30vw, 520px) clamp(312px, 23vw, 430px); grid-template-rows: auto auto minmax(0, 1fr) auto; column-gap: 12px; row-gap: 8px; padding: 10px;
+  height: calc(100vh - 112px); min-height: 520px; }
+.dhe.dhe-desk > * { grid-column: 2; }
+.dhe.dhe-desk > .dhe-stage-wrap { grid-column: 1; grid-row: 1 / span 3; align-content: start; }
+.dhe.dhe-desk > .dhe-toolbar { grid-row: 1; }
+.dhe.dhe-desk > [data-el="panelImg"] { grid-row: 2; }
+.dhe.dhe-desk > [data-el="panelText"] { grid-row: 3; align-self: start; max-height: 100%; overflow-y: auto; }
+.dhe.dhe-desk > .dhe-issues { grid-row: 4; padding: 7px 12px; }
+.dhe.dhe-desk > [data-el="symPanel"] { grid-column: 3; grid-row: 1 / span 3; align-content: start; overflow-y: auto; }
+.dhe.dhe-desk > .dhe-studio-save { grid-column: 3; grid-row: 4; margin: 0; padding: 0; border: 0; align-self: end; }
+.dhe.dhe-desk .dhe-studio-save .dhe-btn { padding: 0 4px; font-size: 14px; white-space: nowrap; }
+.dhe.dhe-desk .dhe-studio-save .dhe-save-btn { font-size: 15.5px; }
+.dhe.dhe-desk .dhe-studio-save .dhe-save-btn svg { width: 19px; height: 19px; }
+.dhe.dhe-desk > .dhe-settings { grid-column: 1; grid-row: 4; align-self: end; border: 0; background: none; padding: 0; }
+.dhe.dhe-desk .dhe-toast { left: auto; right: 24px; margin: 0; width: 400px; }
+.dhe.dhe-desk .dhe-edit { position: static; }
+.dhe.dhe-desk .dhe-edit textarea { box-shadow: none; font-size: 20px; }
+.dhe.dhe-desk .dhe-edit button, .dhe.dhe-desk [data-el="btnAddSym"], .dhe.dhe-desk [data-el="btnSwapSym"], .dhe.dhe-desk [data-close], .dhe.dhe-desk .dhe-fontscroll { display: none !important; }
+.dhe.dhe-desk .dhe-fonts { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 5px; overflow: visible; }
+.dhe.dhe-desk .dhe-font-row { display: contents; }
+.dhe.dhe-desk .dhe-settings summary { min-height: 32px; font-size: 13.5px; }
+.dhe.dhe-desk .dhe-panel { padding: 9px; gap: 7px; }
+.dhe.dhe-desk > .dhe-toast { grid-column: 1; }
+.dhe.dhe-desk .dhe-edit { position: static; }
+.dhe.dhe-desk .dhe-edit textarea { box-shadow: none; font-size: 20px; }
+.dhe.dhe-desk .dhe-edit button, .dhe.dhe-desk [data-el="btnAddSym"], .dhe.dhe-desk [data-el="btnSwapSym"], .dhe.dhe-desk [data-close], .dhe.dhe-desk .dhe-fontscroll { display: none !important; }
+.dhe.dhe-desk .dhe-fonts { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 5px; overflow: visible; }
+.dhe.dhe-desk .dhe-font-row { display: contents; }
+.dhe.dhe-desk .dhe-fonts .dhe-chip { width: auto; min-width: 0; min-height: 42px; padding: 2px 4px; }
+/* a font that can't write this text is no choice at all */
+.dhe.dhe-desk .dhe-chip.warn:not([aria-pressed="true"]) { display: none; }
+.dhe.dhe-desk .dhe-more-tabs:not(.dhe-sym-tabs) { grid-template-columns: repeat(4, 1fr); }
+.dhe.dhe-desk .dhe-more-tabs button { min-height: 32px; font-size: 13.5px; }
+.dhe.dhe-desk .dhe-more-grid { max-height: none; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
+.dhe.dhe-desk .dhe-more-grid .dhe-chip { min-height: 36px; }
+.dhe.dhe-desk .dhe-sym-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.dhe.dhe-desk .dhe-symbols { grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); }
+.dhe.dhe-desk .dhe-toolbar { flex-wrap: nowrap; }
+.dhe.dhe-desk .dhe-toolbar .dhe-btn { flex: 1 1 0; }
+/* tall computer screens, customers' page: the pickers open below the usual tools instead of in their place */
+@media (min-width: 901px) and (min-height: 860px) {
+  .dhe.dhe-more-open .dhe-fonts { display: grid; }
+  .dhe.dhe-more-open .dhe-fontscroll { display: block; }
+  .dhe.dhe-more-open .dhe-toolbar, .dhe.dhe-sym-open .dhe-toolbar, .dhe.dhe-more-open .dhe-readout, .dhe.dhe-sym-open .dhe-readout, .dhe.dhe-more-open .dhe-acts, .dhe.dhe-sym-open .dhe-acts { display: flex; }
+  .dhe.dhe-has-sel.dhe-more-open .dhe-nudge, .dhe.dhe-has-sel.dhe-sym-open .dhe-nudge { display: flex; }
+  .dhe.dhe-more-open .dhe-act-row, .dhe.dhe-sym-open .dhe-act-row { flex: 1 1 100%; }
+  .dhe.dhe-sym-open [data-el="panelText"]:not([hidden]), .dhe.dhe-sym-open [data-el="panelImg"]:not([hidden]) { display: grid; }
+}
 @media (prefers-reduced-motion: reduce) { .dhe .dhe-toast { transition: none; } }
 /* phones: everything closer, so the fonts are in reach without scrolling far */
 @media (max-width: 600px) {

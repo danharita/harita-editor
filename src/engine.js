@@ -285,7 +285,7 @@
             // back to the order it was typed in; the shaper returns it as drawn
             const k = size / font.unitsPerEm;
             for (const g of shaper(opts.fontId, r.raw.split('').reverse().join(''))) {
-              parts.push({ path: font.glyphs.get(g.gid).getPath(x + g.dx * k, -g.dy * k, size) });
+              parts.push({ path: font.glyphs.get(g.gid).getPath(x + g.dx * k, -g.dy * k, size), m: x + g.ax * k / 2 });
               x += g.ax * k;
             }
             continue;
@@ -295,9 +295,17 @@
             // as in every Hebrew font; r.text is already in drawing order
             const k = size / font.unitsPerEm, gl = [...r.text].map(c => font.charToGlyph(c));
             gl.forEach((g, i) => {
-              parts.push({ path: g.getPath(x, 0, size) });
+              parts.push({ path: g.getPath(x, 0, size), m: x + g.advanceWidth * k / 2 });
               x += (g.advanceWidth + (gl[i + 1] ? font.getKerningValue(gl[i + 1], g) : 0)) * k;
             });
+            continue;
+          }
+          if (opts.arc) {
+            const each = q => { const a = []; font.forEachGlyph(r.text, x, 0, size, q, (g, gx, gy, gs) => a.push({ path: g.getPath(gx, gy, gs), m: gx + (g.advanceWidth || 0) / font.unitsPerEm * gs / 2 })); return a; };
+            let q = { kerning: !r.rtl, features: { liga: !r.rtl, rlig: !r.rtl } }, a;
+            try { a = each(q); } catch (e) { q = { kerning: false, features: { liga: false, rlig: false } }; a = each(q); }
+            parts.push(...a);
+            x += font.getAdvanceWidth(r.text, size, q);
             continue;
           }
           let o = { kerning: !r.rtl, features: { liga: !r.rtl, rlig: !r.rtl } }, path;
@@ -320,7 +328,22 @@
     const yShift = -(top + bottom) / 2;
 
     let polys = [];
-    laid.forEach((l, i) => {
+    // Text round a circle. opts.arc: { d, side, deg } - d is the diameter in mm
+    // of the circle the letters stand on (their base line), exactly; side 'top'
+    // reads along the upper half with the letters pointing out, 'bottom' along
+    // the lower half, upright; deg turns it all clockwise. (0, 0) is the centre
+    // of the circle. Each letter is turned whole, never bent; the spacing is
+    // kept true at half the letter height.
+    if (opts.arc) {
+      const up = opts.arc.side !== 'bottom', half = letterHeight(font, size) / 2, t0 = (opts.arc.deg || 0) * Math.PI / 180;
+      laid.forEach((l, i) => {
+        const R = Math.max(0.5, opts.arc.d / 2 + (up ? -i : i) * lh), Rs = Math.max(0.5, up ? R + half : R - half);
+        for (const part of l.parts) {
+          const a = (part.m - l.width / 2) / Rs, th = (up ? a : -a) + t0, c = Math.cos(th), sn = Math.sin(th), y0 = up ? -R : R;
+          for (const poly of flattenCommands(part.path.commands, TOL)) polys.push(poly.map(([x, y]) => { const X = x - part.m, Y = y + y0; return [X * c - Y * sn, X * sn + Y * c]; }));
+        }
+      });
+    } else laid.forEach((l, i) => {
       const dx = align === 'center' ? -l.width / 2 : align === 'right' ? maxW / 2 - l.width : -maxW / 2;
       const dy = i * lh + yShift;
       for (const part of l.parts) {

@@ -1,4 +1,4 @@
-/* Dan Harita design editor 202612251331 */
+/* Dan Harita design editor 202612251349 */
 /*
  * EngraveEngine — turns text and symbols into engraving outlines (mm),
  * and writes DXF (R12) and SVG. The same outlines drive the on-screen
@@ -286,7 +286,7 @@
             // back to the order it was typed in; the shaper returns it as drawn
             const k = size / font.unitsPerEm;
             for (const g of shaper(opts.fontId, r.raw.split('').reverse().join(''))) {
-              parts.push({ path: font.glyphs.get(g.gid).getPath(x + g.dx * k, -g.dy * k, size) });
+              parts.push({ path: font.glyphs.get(g.gid).getPath(x + g.dx * k, -g.dy * k, size), m: x + g.ax * k / 2 });
               x += g.ax * k;
             }
             continue;
@@ -296,9 +296,17 @@
             // as in every Hebrew font; r.text is already in drawing order
             const k = size / font.unitsPerEm, gl = [...r.text].map(c => font.charToGlyph(c));
             gl.forEach((g, i) => {
-              parts.push({ path: g.getPath(x, 0, size) });
+              parts.push({ path: g.getPath(x, 0, size), m: x + g.advanceWidth * k / 2 });
               x += (g.advanceWidth + (gl[i + 1] ? font.getKerningValue(gl[i + 1], g) : 0)) * k;
             });
+            continue;
+          }
+          if (opts.arc) {
+            const each = q => { const a = []; font.forEachGlyph(r.text, x, 0, size, q, (g, gx, gy, gs) => a.push({ path: g.getPath(gx, gy, gs), m: gx + (g.advanceWidth || 0) / font.unitsPerEm * gs / 2 })); return a; };
+            let q = { kerning: !r.rtl, features: { liga: !r.rtl, rlig: !r.rtl } }, a;
+            try { a = each(q); } catch (e) { q = { kerning: false, features: { liga: false, rlig: false } }; a = each(q); }
+            parts.push(...a);
+            x += font.getAdvanceWidth(r.text, size, q);
             continue;
           }
           let o = { kerning: !r.rtl, features: { liga: !r.rtl, rlig: !r.rtl } }, path;
@@ -321,7 +329,22 @@
     const yShift = -(top + bottom) / 2;
 
     let polys = [];
-    laid.forEach((l, i) => {
+    // Text round a circle. opts.arc: { d, side, deg } - d is the diameter in mm
+    // of the circle the letters stand on (their base line), exactly; side 'top'
+    // reads along the upper half with the letters pointing out, 'bottom' along
+    // the lower half, upright; deg turns it all clockwise. (0, 0) is the centre
+    // of the circle. Each letter is turned whole, never bent; the spacing is
+    // kept true at half the letter height.
+    if (opts.arc) {
+      const up = opts.arc.side !== 'bottom', half = letterHeight(font, size) / 2, t0 = (opts.arc.deg || 0) * Math.PI / 180;
+      laid.forEach((l, i) => {
+        const R = Math.max(0.5, opts.arc.d / 2 + (up ? -i : i) * lh), Rs = Math.max(0.5, up ? R + half : R - half);
+        for (const part of l.parts) {
+          const a = (part.m - l.width / 2) / Rs, th = (up ? a : -a) + t0, c = Math.cos(th), sn = Math.sin(th), y0 = up ? -R : R;
+          for (const poly of flattenCommands(part.path.commands, TOL)) polys.push(poly.map(([x, y]) => { const X = x - part.m, Y = y + y0; return [X * c - Y * sn, X * sn + Y * c]; }));
+        }
+      });
+    } else laid.forEach((l, i) => {
       const dx = align === 'center' ? -l.width / 2 : align === 'right' ? maxW / 2 - l.width : -maxW / 2;
       const dy = i * lh + yShift;
       for (const part of l.parts) {
@@ -784,6 +807,77 @@
 }(typeof self !== 'undefined' ? self : this));
 
 /*
+ * Tracing a picture into engraving outlines, for the workshop's design page.
+ * Marching squares on the grey levels, so the edges come out smoother than the
+ * pixels. Dark parts become closed outlines: outer one way, holes the other.
+ */
+(function () {
+  'use strict';
+  // canvas -> { g: grey levels (0 dark), W, H, otsu, darkBg }
+  function grey(c) {
+    const W = c.width, H = c.height, p = c.getContext('2d').getImageData(0, 0, W, H).data, g = new Float32Array(W * H), hist = new Float64Array(256);
+    for (let i = 0, j = 0; j < g.length; i += 4, j++) { const v = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]; g[j] = v; hist[v | 0]++; }
+    let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
+    let wb = 0, sb = 0, best = -1, lo = 127, hi = 127;
+    for (let i = 0; i < 255; i++) {
+      wb += hist[i]; if (!wb) continue; const wf = g.length - wb; if (!wf) break;
+      sb += i * hist[i]; const d = sb / wb - (sum - sb) / wf, v = wb * wf * d * d;
+      if (v > best * (1 + 1e-9)) { best = v; lo = hi = i; } else if (v >= best * (1 - 1e-9)) hi = i;
+    }
+    let e = 0, n = 0;                      // what the picture's rim looks like
+    for (let x = 0; x < W; x++) { e += g[x] + g[(H - 1) * W + x]; n += 2; }
+    for (let y = 0; y < H; y++) { e += g[y * W] + g[y * W + W - 1]; n += 2; }
+    return { g, W, H, otsu: (lo + hi) / 2 + 0.5, darkBg: e / n < 90 };
+  }
+  function simplify(P, eps) {              // Douglas-Peucker on a closed outline
+    const n = P.length; if (n < 8) return P;
+    let far = 0, fd = -1; for (let i = 1; i < n; i++) { const d = (P[i][0] - P[0][0]) ** 2 + (P[i][1] - P[0][1]) ** 2; if (d > fd) { fd = d; far = i; } }
+    const Q = P.concat([P[0]]), keep = new Uint8Array(n + 1), st = [[0, far], [far, n]]; keep[0] = keep[far] = keep[n] = 1;
+    while (st.length) {
+      const [a, b] = st.pop(), ax = Q[a][0], ay = Q[a][1], dx = Q[b][0] - ax, dy = Q[b][1] - ay, L = Math.hypot(dx, dy) || 1e-9;
+      let m = -1, md = eps; for (let i = a + 1; i < b; i++) { const d = Math.abs((Q[i][0] - ax) * dy - (Q[i][1] - ay) * dx) / L; if (d > md) { md = d; m = i; } }
+      if (m > 0) { keep[m] = 1; st.push([a, m], [m, b]); }
+    }
+    const o = []; for (let i = 0; i < n; i++) if (keep[i]) o.push(P[i]); return o;
+  }
+  // outlines in units of the picture's width, centred on (0, 0)
+  function trace(t, level, invert) {
+    const W = t.W + 2, H = t.H + 2, f = new Float32Array(W * H).fill(255);        // a white rim closes every outline
+    for (let y = 0; y < t.H; y++) for (let x = 0; x < t.W; x++) { const v = t.g[y * t.W + x]; f[(y + 1) * W + x + 1] = invert ? 255 - v : v; }
+    const L = Math.min(250, Math.max(5, invert ? 255 - level : level)) + 0.013, N = W * H, next = new Int32Array(2 * N).fill(-1);
+    // an edge's number: horizontal = its left point, vertical = N + its top point
+    const link = (a, b) => { next[a] = b; };
+    for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) {
+      const i = y * W + x, a = f[i], b = f[i + 1], c = f[i + W + 1], d = f[i + W], k = (a < L ? 8 : 0) | (b < L ? 4 : 0) | (c < L ? 2 : 0) | (d < L ? 1 : 0);
+      if (!k || k === 15) continue;
+      const T = i, R = N + i + 1, B = i + W, F = N + i;                            // top, right, bottom, left
+      switch (k) {                                                                 // ink on the right hand of the walk
+        case 1: link(B, F); break; case 2: link(R, B); break; case 3: link(R, F); break; case 4: link(T, R); break;
+        case 6: link(T, B); break; case 7: link(T, F); break; case 8: link(F, T); break; case 9: link(B, T); break;
+        case 11: link(R, T); break; case 12: link(F, R); break; case 13: link(B, R); break; case 14: link(F, B); break;
+        case 5: if ((a + b + c + d) / 4 < L) { link(T, F); link(B, R); } else { link(T, R); link(B, F); } break;
+        case 10: if ((a + b + c + d) / 4 < L) { link(R, T); link(F, B); } else { link(F, T); link(R, B); } break;
+      }
+    }
+    const pt = e => { if (e < N) { const u = f[e], v = f[e + 1]; return [e % W + (L - u) / (v - u), (e / W) | 0]; } e -= N; const u = f[e], v = f[e + W]; return [e % W, ((e / W) | 0) + (L - u) / (v - u)]; };
+    const out = [], S = 1 / t.W, ox = W / 2 - 0.5, oy = H / 2 - 0.5;
+    for (let s = 0; s < 2 * N; s++) {
+      if (next[s] < 0) continue;
+      let P = [], e = s; while (next[e] >= 0) { P.push(pt(e)); const q = next[e]; next[e] = -1; e = q; }
+      if (P.length < 6) continue;
+      let A = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) A += P[j][0] * P[i][1] - P[i][0] * P[j][1];
+      if (Math.abs(A) / 2 < 7) continue;                                           // specks
+      for (let r = 0; r < 2; r++) P = P.map((p, i) => { const a = P[(i + P.length - 1) % P.length], b = P[(i + 1) % P.length]; return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4]; });
+      P = simplify(P, 0.22);
+      if (P.length > 2) out.push(P.map(p => [(p[0] - ox) * S, (p[1] - oy) * S]));
+    }
+    return out;
+  }
+  const api = { grey, trace };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else window.DHTrace = api;
+}());
+
+/*
  * DHEditor — the customer design editor, embedded in a 2all product page.
  * Loaded on demand by loader.js when the customer taps "רוצה לעצב לבד".
  * Bundled after engine.js and symbols.js (see build.js).
@@ -805,8 +899,8 @@
     return iconsReady;
   }
   const categories = () => window.DH_SYMBOL_CATEGORIES || [];
-  const CSS_TEXT = '.dhe { --ground: #f6f4f0; --surface: #ffffff; --surface-2: #f7f5f1; --ink: #1d1a16; --muted: #6b645a; --line: #e0dbd2; --accent: #8f6f33; --accent-ink: #ffffff; --accent-soft: #f2eadb; --brand: #c8a96e; --danger: #b3261e; --danger-soft: #fbeae8; --stage: #e7e3dc; --focus: #2f6fd6; --ok: #1e7b3a; direction: rtl; text-align: right; color: var(--ink); font-family: inherit; font-size: 16px; line-height: 1.4; display: grid; gap: 9px; margin: 12px 0 20px; padding: 12px; background: var(--ground); border: 1px solid var(--line); border-radius: 14px; box-sizing: border-box; width: 100%; max-width: 760px; } .dhe *, .dhe *::before, .dhe *::after { box-sizing: border-box; } .dhe [hidden] { display: none !important; } .dhe button, .dhe textarea, .dhe input, .dhe output { font-family: inherit; color: inherit; margin: 0; text-transform: none; letter-spacing: normal; box-shadow: none; background-image: none; float: none; text-shadow: none; } .dhe button { cursor: pointer; line-height: 1.2; -webkit-tap-highlight-color: transparent; } .dhe :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .dhe p { margin: 0; } .dhe h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .02em; color: var(--muted); line-height: 1.3; } .dhe .dhe-btn { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; height: auto; } .dhe .dhe-btn:hover { border-color: var(--accent); } .dhe .dhe-btn:disabled { opacity: .45; cursor: default; border-color: var(--line); } .dhe .dhe-btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); } .dhe .dhe-btn.primary:hover { filter: brightness(1.06); } .dhe .dhe-btn.danger { color: var(--danger); } .dhe .dhe-btn.icon { width: 44px; padding: 0; } .dhe .dhe-btn svg { width: 20px; height: 20px; } .dhe .dhe-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .dhe .dhe-bar .grow { flex: 1; min-width: 0; } .dhe .dhe-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } .dhe .dhe-intro { flex: 1 1 170px; min-width: 0; display: grid; gap: 1px; line-height: 1.35; } .dhe .dhe-intro strong { font-size: 16px; } .dhe .dhe-intro span { font-size: 13px; color: var(--muted); } .dhe .dhe-head .dhe-forme-btn { min-height: 42px; padding: 0 14px; font-weight: 700; border: 2px solid var(--accent); color: var(--accent); white-space: nowrap; } .dhe .dhe-forme-note { flex-basis: 100%; font-size: 12.5px; color: var(--muted); line-height: 1.4; } .dhe .dhe-nudge-toggle { display: none; } .dhe .dhe-link { display: block; margin: 12px auto 0; min-height: 40px; padding: 0 10px; background: none; border: 0; color: var(--accent); font: inherit; font-size: 14.5px; font-weight: 600; text-decoration: underline; cursor: pointer; } .dhe .dhe-save { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); } .dhe .dhe-save .dhe-save-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 62px; padding: 16px 20px; font-size: 18px; font-weight: 800; border-radius: 14px; box-shadow: 0 4px 16px rgba(143,111,51,.30); } .dhe .dhe-save .dhe-save-btn svg { width: 24px; height: 24px; flex: 0 0 auto; } .dhe .dhe-save-note { margin: 11px 4px 0; font-size: 13px; line-height: 1.45; color: var(--muted); text-align: center; } .dhe .dhe-status { font-size: 14px; color: var(--muted); font-weight: 600; margin-top: 8px; text-align: center; } .dhe .dhe-status.ok { color: var(--ok); } .dhe .dhe-status.dirty { color: var(--accent); } .dhe .dhe-test { font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 9px; } .dhe .dhe-tabs { display: inline-flex; flex-wrap: wrap; max-width: 100%; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; justify-self: start; } .dhe .dhe-tabs button { min-height: 38px; padding: 0 16px; border: 0; border-radius: 9px; background: transparent; font-weight: 600; font-size: 15px; color: var(--muted); } .dhe .dhe-tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); } .dhe .dhe-tabs .count { font-weight: 400; color: var(--muted); } .dhe .dhe-stage-wrap { display: grid; gap: 6px; justify-items: center; } .dhe .dhe-stage { position: relative; width: 100%; background: var(--stage); border-radius: 12px; overflow: hidden; } .dhe .dhe-stage img.dhe-bg { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; display: block; margin: 0; user-select: none; -webkit-user-drag: none; pointer-events: none; border: 0; } .dhe .dhe-stage .canvas-container { position: absolute !important; inset: 0; } .dhe .dhe-stage canvas { max-width: none !important; max-height: none !important; } .dhe .dhe-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 600; background: var(--stage); text-align: center; padding: 16px; z-index: 2; } /* add-ons not picked yet: a line under the tabs with a button down to the site\'s picker */ .dhe .dhe-addons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px dashed var(--brand); border-radius: 12px; background: var(--surface); font-size: 15px; line-height: 1.4; } .dhe .dhe-addons span { flex: 1 1 14em; } .dhe .dhe-addons .dhe-btn { min-height: 40px; } /* colour of the chosen item */ .dhe .dhe-colors { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; } .dhe .dhe-colors .lbl { font-size: 14px; font-weight: 700; color: var(--muted); } .dhe .dhe-color { min-height: 44px; padding: 0 14px 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; } .dhe .dhe-color i { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); flex: 0 0 auto; } .dhe .dhe-color[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); } .dhe .dhe-readout { flex: 1 1 auto; display: flex; justify-content: center; gap: 12px; font-size: 13px; color: var(--muted); min-height: 18px; } /* under the photo: the size control and, at the far side, undo / redo (23.12), so the add buttons fit one row */ .dhe .dhe-under { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .dhe .dhe-under .dhe-quick { width: auto; flex: 0 1 auto; } .dhe .dhe-undo { display: inline-flex; gap: 6px; margin-inline-start: auto; } .dhe .dhe-undo .dhe-btn.icon { width: 38px; min-height: 36px; } .dhe .dhe-readout strong { color: var(--ink); font-weight: 600; } .dhe .dhe-quick { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; } .dhe .dhe-size { display: inline-flex; align-items: stretch; border: 2px solid var(--accent); border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.12); } .dhe .dhe-size button { width: 60px; min-height: 52px; border: 0; background: var(--accent-soft); color: var(--accent); font-size: 30px; font-weight: 700; line-height: 1; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dhe .dhe-size button:active { background: var(--accent); color: var(--accent-ink); } .dhe .dhe-size-label { display: inline-flex; align-items: center; justify-content: center; min-width: 96px; padding: 0 14px; font-size: 18px; font-weight: 700; color: var(--ink); } .dhe .dhe-fine { color: var(--muted); font-size: 13px; } .dhe .dhe-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; } .dhe .dhe-toolbar .grow { flex: 1; } .dhe .dhe-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 12px; } .dhe .dhe-hint { color: var(--muted); font-size: 15px; } .dhe .dhe-edit { position: absolute; top: 6px; left: 6px; right: 6px; z-index: 6; display: flex; gap: 6px; align-items: flex-start; } .dhe .dhe-edit textarea { flex: 1; min-width: 0; min-height: 46px; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 10px; background: rgba(255, 255, 255, 0.95); color: #1d1a16; padding: 9px 12px; font-size: 18px; line-height: 1.35; resize: none; overflow: auto; unicode-bidi: plaintext; text-align: center; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); } .dhe .dhe-edit textarea:focus { outline: none; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22), 0 0 0 3px var(--accent-soft); } .dhe .dhe-edit textarea::placeholder { color: #8d857a; } .dhe .dhe-edit button { width: 46px; min-height: 46px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-size: 20px; font-weight: 700; padding: 0; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); } .dhe .dhe-fonts { display: grid; grid-template-columns: minmax(max-content, 1fr); gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; } .dhe .dhe-fonts::-webkit-scrollbar { display: none; } .dhe .dhe-fonts.dhe-dragging { cursor: grabbing; } .dhe .dhe-fonts.dhe-dragging .dhe-chip { pointer-events: none; } /* gentle, always-visible scrollbar under the fonts (shows there are more) */ .dhe .dhe-fontscroll { position: relative; height: 4px; border-radius: 999px; background: var(--accent-soft); margin: 6px 6px 0; } .dhe .dhe-fontscroll-thumb { position: absolute; top: 0; height: 100%; min-width: 20%; border-radius: 999px; background: var(--accent); opacity: .5; cursor: grab; touch-action: none; } .dhe .dhe-fontscroll-thumb:active { cursor: grabbing; opacity: .75; } /* both rows are as wide as the longer one, and never narrower than the panel */ .dhe .dhe-font-row { display: flex; gap: 8px; } /* a real width (not only a flex basis), so the row knows how wide it is and can be scrolled to its end */ .dhe .dhe-chip { flex: 1 0 auto; width: 96px; min-height: 52px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); padding: 5px 8px; display: grid; gap: 1px; text-align: center; cursor: pointer; } .dhe .dhe-chip .sample { font-size: 18px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; } .dhe .dhe-chip .name { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* "more fonts": Google Fonts in the customer\'s own words. While it is open the regular fonts, the add buttons and the measurements are hidden, so the product and all the fonts share one screen. */ .dhe .dhe-more-btn { width: 100%; } .dhe .dhe-more { display: grid; gap: 6px; } .dhe .dhe-more[hidden] { display: none; } .dhe .dhe-more-tabs { display: grid; grid-template-columns: 1.25fr 1.25fr 1fr 1fr auto; gap: 5px; } .dhe .dhe-more-tabs button { min-height: 36px; padding: 0 6px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); font-weight: 600; font-size: 14.5px; cursor: pointer; } .dhe .dhe-more-tabs button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); } .dhe .dhe-more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 5px; max-height: 320px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; } .dhe .dhe-more-grid .dhe-chip { width: auto; min-width: 0; min-height: 40px; padding: 2px 4px; align-content: center; border-radius: 8px; } .dhe .dhe-more-grid .dhe-chip .sample { font-size: 17px; line-height: 1.3; text-overflow: clip; } .dhe .dhe-more-grid .dhe-chip .name { display: none; } .dhe .dhe-more-grid .dhe-chip.warn .sample { opacity: .35; } .dhe.dhe-more-open .dhe-fonts, .dhe.dhe-more-open .dhe-fontscroll, .dhe.dhe-more-open .dhe-more-btn, .dhe.dhe-more-open .dhe-toolbar, .dhe.dhe-more-open .dhe-readout, .dhe.dhe-more-open [data-el="panelText"] > h2 { display: none; } .dhe .dhe-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); } .dhe .dhe-chip.warn .name { color: var(--danger); } .dhe .dhe-chip.loading { opacity: .55; } .dhe .dhe-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; } .dhe .dhe-stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); } .dhe .dhe-stepper button { width: 44px; min-height: 42px; border: 0; background: var(--surface-2); font-size: 20px; font-weight: 700; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dhe .dhe-stepper button:active { background: var(--accent-soft); } .dhe .dhe-stepper output { min-width: 128px; text-align: center; font-size: 14px; padding: 0 6px; } .dhe .dhe-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; } .dhe .dhe-seg button { min-height: 42px; padding: 0 12px; border: 0; background: var(--surface-2); font-weight: 600; font-size: 14px; } .dhe .dhe-seg button + button { border-inline-start: 1px solid var(--line); } .dhe .dhe-seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); } /* symbol picker: same idea as "more fonts" */ .dhe .dhe-sym-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; margin-bottom: 6px; } .dhe .dhe-sym-tabs button { min-height: 34px; padding: 0 1px; font-size: 13.5px; } /* the way out of a picker: filled, so it is found at a glance */ .dhe .dhe-more-tabs button[data-close] { padding: 0 12px; background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; } .dhe .dhe-more-tabs button[data-close]::before { content: \'✕\'; margin-inline-end: 7px; font-size: .9em; } .dhe .dhe-sym-tabs button[data-close] { grid-column: span 2; } .dhe .dhe-symbols { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 5px; } .dhe .dhe-sym { min-width: 0; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); padding: 5px; display: grid; place-items: center; cursor: pointer; } .dhe .dhe-sym svg { width: 30px; height: 30px; color: var(--ink); } .dhe .dhe-sym span { font-size: 12px; line-height: 1.2; color: var(--ink); } .dhe .dhe-sym[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); } .dhe.dhe-sym-open .dhe-toolbar, .dhe.dhe-sym-open .dhe-readout, .dhe.dhe-sym-open [data-el="panelText"], .dhe.dhe-sym-open [data-el="panelImg"] { display: none; } .dhe .dhe-credits { display: block; margin-top: 6px; font-size: 11.5px; color: var(--muted); text-align: center; } .dhe .dhe-sym:hover { border-color: var(--accent); } /* under the product: size and letter height, then edit / delete / move beside undo and redo. With a picker open only size and undo stay, on one line. */ .dhe .dhe-act-row { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; } .dhe .dhe-acts { display: flex; gap: 6px; } .dhe .dhe-acts[hidden], .dhe .dhe-acts [hidden] { display: none; } .dhe .dhe-act-row .dhe-undo { margin-inline-start: auto; } .dhe.dhe-more-open .dhe-acts, .dhe.dhe-sym-open .dhe-acts, .dhe.dhe-more-open .dhe-nudge, .dhe.dhe-sym-open .dhe-nudge, .dhe:not(.dhe-has-sel) .dhe-nudge { display: none; } .dhe.dhe-more-open .dhe-act-row, .dhe.dhe-sym-open .dhe-act-row { flex: 0 0 auto; margin-inline-start: auto; } .dhe .dhe-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .dhe .dhe-nudge-label { font-size: 13px; font-weight: 600; color: var(--muted); margin-inline-end: 4px; } .dhe .dhe-nudge button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); display: inline-grid; place-items: center; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dhe .dhe-nudge button.wide { width: auto; padding: 0 14px; font-weight: 600; font-size: 14px; } .dhe .dhe-nudge button svg { width: 20px; height: 20px; } .dhe .dhe-nudge button:active { background: var(--accent-soft); border-color: var(--accent); } .dhe .dhe-issues { padding: 10px 14px; background: var(--danger-soft); color: var(--danger); border-radius: 10px; display: grid; gap: 4px; font-size: 14px; font-weight: 600; } .dhe details.dhe-settings { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; } .dhe details.dhe-settings summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; font-size: 15px; } .dhe details.dhe-settings .body { display: grid; gap: 10px; padding-bottom: 14px; font-size: 15px; } .dhe details.dhe-settings label { display: flex; gap: 8px; align-items: center; font-weight: 400; margin: 0; } .dhe details.dhe-settings input { width: 18px; height: 18px; accent-color: var(--accent); } .dhe .dhe-toast { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); margin: 0 auto; max-width: 520px; background: var(--ink); color: #fff; border-radius: 12px; padding: 12px 16px; font-weight: 600; font-size: 15px; box-shadow: 0 6px 24px rgba(0,0,0,.25); transition: opacity .2s, transform .2s; z-index: 2147483000; opacity: 0; transform: translateY(8px); pointer-events: none; text-align: center; } .dhe .dhe-toast.show { opacity: 1; transform: none; } /* computer: edit, delete, move and undo share one line, and it is tighter */ @media (min-width: 601px) { .dhe .dhe-act-row .dhe-btn, .dhe .dhe-nudge button, .dhe .dhe-nudge button.wide { min-height: 38px; height: 38px; } .dhe .dhe-acts .dhe-btn { padding: 0 10px; font-size: 14.5px; gap: 4px; } .dhe .dhe-acts .dhe-btn svg { width: 16px; height: 16px; } .dhe .dhe-acts, .dhe .dhe-nudge, .dhe .dhe-undo { gap: 4px; } .dhe .dhe-nudge { flex-wrap: nowrap; } .dhe .dhe-nudge-label { display: none; } .dhe .dhe-nudge button { width: 34px; } .dhe .dhe-nudge button.wide { padding: 0 8px; font-size: 13.5px; } .dhe .dhe-undo .dhe-btn.icon { width: 34px; } .dhe .dhe-size button { min-height: 44px; } .dhe .dhe-toolbar .dhe-btn { min-height: 40px; } .dhe .dhe-panel { padding: 10px; gap: 8px; } .dhe .dhe-chip { min-height: 48px; padding: 3px 8px; } } /* the customers\' h2 band only repeats what the fonts say */ .dhe [data-el="panelText"] > h2 { display: none; } /* the workshop\'s own page: everything in one screen, the download always at hand */ .dhe.dhe-studio { margin: 0; padding: 8px; gap: 7px; max-width: none; } .dhe.dhe-studio .dhe-panel-hint { display: none; } .dhe.dhe-studio .dhe-readout { min-height: 0; } .dhe .dhe-studio-save { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 6px; margin: 0 -8px -8px; padding: 8px; background: var(--ground); border-radius: 0 0 14px 14px; } .dhe .dhe-studio-save .dhe-btn { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 0 6px; font-size: 15px; } .dhe .dhe-studio-save .dhe-save-btn { flex: 2.4 1 0; width: auto; min-height: 46px; padding: 0 10px; font-size: 16.5px; border-radius: 10px; box-shadow: none; } /* on a computer: the product on one side, the tools on the other */ @media (min-width: 900px) { .dhe.dhe-studio { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: 14px; align-content: start; } .dhe.dhe-studio > * { grid-column: 2; } .dhe.dhe-studio > .dhe-stage-wrap { grid-column: 1; grid-row: 1 / span 6; align-content: start; } .dhe .dhe-studio-save { margin: 0; padding: 8px 0; } } @media (prefers-reduced-motion: reduce) { .dhe .dhe-toast { transition: none; } } /* phones: everything closer, so the fonts are in reach without scrolling far */ @media (max-width: 600px) { .dhe { gap: 8px; } .dhe .dhe-panel { padding: 10px; gap: 8px; } .dhe .dhe-fonts, .dhe .dhe-font-row { gap: 6px; } .dhe .dhe-chip { width: 84px; min-height: 44px; padding: 3px 6px; } .dhe .dhe-chip .sample { font-size: 16px; } .dhe .dhe-chip .name { font-size: 10.5px; } .dhe .dhe-fontscroll { margin-top: 2px; } .dhe .dhe-more-btn { min-height: 42px; font-size: 15px; } .dhe .dhe-more-grid { gap: 4px; } .dhe .dhe-symbols { gap: 4px; } .dhe .dhe-sym { min-height: 41px; padding: 4px; } .dhe .dhe-more-grid .dhe-chip { min-height: 35px; padding: 1px 4px; } .dhe .dhe-more-grid .dhe-chip .sample { font-size: 16px; } .dhe .dhe-size button { width: 50px; min-height: 42px; font-size: 26px; } .dhe .dhe-size-label { min-width: 72px; font-size: 16px; } .dhe .dhe-quick .dhe-fine { display: none; } .dhe .dhe-toolbar { flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; } .dhe .dhe-toolbar::-webkit-scrollbar { display: none; } .dhe .dhe-toolbar .dhe-btn { min-height: 42px; padding: 0 10px; font-size: 15px; white-space: nowrap; flex: 0 0 auto; } .dhe .dhe-acts .dhe-btn { min-height: 42px; padding: 0 11px; font-size: 15px; white-space: nowrap; } .dhe .dhe-row { gap: 8px; } .dhe .dhe-row .dhe-btn { min-height: 42px; padding: 0 12px; font-size: 15px; } .dhe .dhe-nudge-toggle { display: inline-flex; } .dhe .dhe-nudge { order: 3; flex: 1 1 100%; justify-content: center; } .dhe:not(.dhe-nudge-on) .dhe-nudge { display: none; } .dhe.dhe-nudge-on .dhe-nudge-toggle { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); } } @media (max-width: 420px) { .dhe { padding: 10px; } .dhe .dhe-stepper output { min-width: 108px; } } ';
-  const VERSION = '202612251331';
+  const CSS_TEXT = '.dhe { --ground: #f6f4f0; --surface: #ffffff; --surface-2: #f7f5f1; --ink: #1d1a16; --muted: #6b645a; --line: #e0dbd2; --accent: #8f6f33; --accent-ink: #ffffff; --accent-soft: #f2eadb; --brand: #c8a96e; --danger: #b3261e; --danger-soft: #fbeae8; --stage: #e7e3dc; --focus: #2f6fd6; --ok: #1e7b3a; direction: rtl; text-align: right; color: var(--ink); font-family: inherit; font-size: 16px; line-height: 1.4; display: grid; gap: 9px; margin: 12px 0 20px; padding: 12px; background: var(--ground); border: 1px solid var(--line); border-radius: 14px; box-sizing: border-box; width: 100%; max-width: 760px; } .dhe *, .dhe *::before, .dhe *::after { box-sizing: border-box; } .dhe [hidden] { display: none !important; } .dhe button, .dhe textarea, .dhe input, .dhe output { font-family: inherit; color: inherit; margin: 0; text-transform: none; letter-spacing: normal; box-shadow: none; background-image: none; float: none; text-shadow: none; } .dhe button { cursor: pointer; line-height: 1.2; -webkit-tap-highlight-color: transparent; } .dhe :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .dhe p { margin: 0; } .dhe h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .02em; color: var(--muted); line-height: 1.3; } .dhe .dhe-btn { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; height: auto; } .dhe .dhe-btn:hover { border-color: var(--accent); } .dhe .dhe-btn:disabled { opacity: .45; cursor: default; border-color: var(--line); } .dhe .dhe-btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); } .dhe .dhe-btn.primary:hover { filter: brightness(1.06); } .dhe .dhe-btn.danger { color: var(--danger); } .dhe .dhe-btn.icon { width: 44px; padding: 0; } .dhe .dhe-btn svg { width: 20px; height: 20px; } .dhe .dhe-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .dhe .dhe-bar .grow { flex: 1; min-width: 0; } .dhe .dhe-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } .dhe .dhe-intro { flex: 1 1 170px; min-width: 0; display: grid; gap: 1px; line-height: 1.35; } .dhe .dhe-intro strong { font-size: 16px; } .dhe .dhe-intro span { font-size: 13px; color: var(--muted); } .dhe .dhe-head .dhe-forme-btn { min-height: 42px; padding: 0 14px; font-weight: 700; border: 2px solid var(--accent); color: var(--accent); white-space: nowrap; } .dhe .dhe-forme-note { flex-basis: 100%; font-size: 12.5px; color: var(--muted); line-height: 1.4; } .dhe .dhe-nudge-toggle { display: none; } .dhe .dhe-link { display: block; margin: 12px auto 0; min-height: 40px; padding: 0 10px; background: none; border: 0; color: var(--accent); font: inherit; font-size: 14.5px; font-weight: 600; text-decoration: underline; cursor: pointer; } .dhe .dhe-save { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); } .dhe .dhe-save .dhe-save-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 62px; padding: 16px 20px; font-size: 18px; font-weight: 800; border-radius: 14px; box-shadow: 0 4px 16px rgba(143,111,51,.30); } .dhe .dhe-save .dhe-save-btn svg { width: 24px; height: 24px; flex: 0 0 auto; } .dhe .dhe-save-note { margin: 11px 4px 0; font-size: 13px; line-height: 1.45; color: var(--muted); text-align: center; } .dhe .dhe-status { font-size: 14px; color: var(--muted); font-weight: 600; margin-top: 8px; text-align: center; } .dhe .dhe-status.ok { color: var(--ok); } .dhe .dhe-status.dirty { color: var(--accent); } .dhe .dhe-test { font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 9px; } .dhe .dhe-tabs { display: inline-flex; flex-wrap: wrap; max-width: 100%; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; justify-self: start; } .dhe .dhe-tabs button { min-height: 38px; padding: 0 16px; border: 0; border-radius: 9px; background: transparent; font-weight: 600; font-size: 15px; color: var(--muted); } .dhe .dhe-tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); } .dhe .dhe-tabs .count { font-weight: 400; color: var(--muted); } .dhe .dhe-stage-wrap { display: grid; gap: 6px; justify-items: center; } .dhe .dhe-stage { position: relative; width: 100%; background: var(--stage); border-radius: 12px; overflow: hidden; } .dhe .dhe-stage img.dhe-bg { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; display: block; margin: 0; user-select: none; -webkit-user-drag: none; pointer-events: none; border: 0; } .dhe .dhe-stage .canvas-container { position: absolute !important; inset: 0; } .dhe .dhe-stage canvas { max-width: none !important; max-height: none !important; } .dhe .dhe-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 600; background: var(--stage); text-align: center; padding: 16px; z-index: 2; } /* add-ons not picked yet: a line under the tabs with a button down to the site\'s picker */ .dhe .dhe-addons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px dashed var(--brand); border-radius: 12px; background: var(--surface); font-size: 15px; line-height: 1.4; } .dhe .dhe-addons span { flex: 1 1 14em; } .dhe .dhe-addons .dhe-btn { min-height: 40px; } /* colour of the chosen item */ .dhe .dhe-colors { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; } .dhe .dhe-colors .lbl { font-size: 14px; font-weight: 700; color: var(--muted); } .dhe .dhe-color { min-height: 44px; padding: 0 14px 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; } .dhe .dhe-color i { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); flex: 0 0 auto; } .dhe .dhe-color[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); } .dhe .dhe-readout { flex: 1 1 auto; display: flex; justify-content: center; gap: 12px; font-size: 13px; color: var(--muted); min-height: 18px; } /* under the photo: the size control and, at the far side, undo / redo (23.12), so the add buttons fit one row */ .dhe .dhe-under { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .dhe .dhe-under .dhe-quick { width: auto; flex: 0 1 auto; } .dhe .dhe-undo { display: inline-flex; gap: 6px; margin-inline-start: auto; } .dhe .dhe-undo .dhe-btn.icon { width: 38px; min-height: 36px; } .dhe .dhe-readout strong { color: var(--ink); font-weight: 600; } .dhe .dhe-quick { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; } .dhe .dhe-size { display: inline-flex; align-items: stretch; border: 2px solid var(--accent); border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.12); } .dhe .dhe-size button { width: 60px; min-height: 52px; border: 0; background: var(--accent-soft); color: var(--accent); font-size: 30px; font-weight: 700; line-height: 1; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dhe .dhe-size button:active { background: var(--accent); color: var(--accent-ink); } .dhe .dhe-size-label { display: inline-flex; align-items: center; justify-content: center; min-width: 96px; padding: 0 14px; font-size: 18px; font-weight: 700; color: var(--ink); } .dhe .dhe-fine { color: var(--muted); font-size: 13px; } .dhe .dhe-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; } .dhe .dhe-toolbar .grow { flex: 1; } .dhe .dhe-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 12px; } .dhe .dhe-hint { color: var(--muted); font-size: 15px; } .dhe .dhe-edit { position: absolute; top: 6px; left: 6px; right: 6px; z-index: 6; display: flex; gap: 6px; align-items: flex-start; } .dhe .dhe-edit textarea { flex: 1; min-width: 0; min-height: 46px; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 10px; background: rgba(255, 255, 255, 0.95); color: #1d1a16; padding: 9px 12px; font-size: 18px; line-height: 1.35; resize: none; overflow: auto; unicode-bidi: plaintext; text-align: center; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); } .dhe .dhe-edit textarea:focus { outline: none; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22), 0 0 0 3px var(--accent-soft); } .dhe .dhe-edit textarea::placeholder { color: #8d857a; } .dhe .dhe-edit button { width: 46px; min-height: 46px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-size: 20px; font-weight: 700; padding: 0; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); } .dhe .dhe-fonts { display: grid; grid-template-columns: minmax(max-content, 1fr); gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; } .dhe .dhe-fonts::-webkit-scrollbar { display: none; } .dhe .dhe-fonts.dhe-dragging { cursor: grabbing; } .dhe .dhe-fonts.dhe-dragging .dhe-chip { pointer-events: none; } /* gentle, always-visible scrollbar under the fonts (shows there are more) */ .dhe .dhe-fontscroll { position: relative; height: 4px; border-radius: 999px; background: var(--accent-soft); margin: 6px 6px 0; } .dhe .dhe-fontscroll-thumb { position: absolute; top: 0; height: 100%; min-width: 20%; border-radius: 999px; background: var(--accent); opacity: .5; cursor: grab; touch-action: none; } .dhe .dhe-fontscroll-thumb:active { cursor: grabbing; opacity: .75; } /* both rows are as wide as the longer one, and never narrower than the panel */ .dhe .dhe-font-row { display: flex; gap: 8px; } /* a real width (not only a flex basis), so the row knows how wide it is and can be scrolled to its end */ .dhe .dhe-chip { flex: 1 0 auto; width: 96px; min-height: 52px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); padding: 5px 8px; display: grid; gap: 1px; text-align: center; cursor: pointer; } .dhe .dhe-chip .sample { font-size: 18px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; } .dhe .dhe-chip .name { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* "more fonts": Google Fonts in the customer\'s own words. While it is open the regular fonts, the add buttons and the measurements are hidden, so the product and all the fonts share one screen. */ .dhe .dhe-more-btn { width: 100%; } .dhe .dhe-more { display: grid; gap: 6px; } .dhe .dhe-more[hidden] { display: none; } .dhe .dhe-more-tabs { display: grid; grid-template-columns: 1.25fr 1.25fr 1fr 1fr auto; gap: 5px; } .dhe .dhe-more-tabs button { min-height: 36px; padding: 0 6px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); font-weight: 600; font-size: 14.5px; cursor: pointer; } .dhe .dhe-more-tabs button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); } .dhe .dhe-more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 5px; max-height: 320px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; } .dhe .dhe-more-grid .dhe-chip { width: auto; min-width: 0; min-height: 40px; padding: 2px 4px; align-content: center; border-radius: 8px; } .dhe .dhe-more-grid .dhe-chip .sample { font-size: 17px; line-height: 1.3; text-overflow: clip; } .dhe .dhe-more-grid .dhe-chip .name { display: none; } .dhe .dhe-more-grid .dhe-chip.warn .sample { opacity: .35; } .dhe.dhe-more-open .dhe-fonts, .dhe.dhe-more-open .dhe-fontscroll, .dhe.dhe-more-open .dhe-more-btn, .dhe.dhe-more-open .dhe-toolbar, .dhe.dhe-more-open .dhe-readout, .dhe.dhe-more-open [data-el="panelText"] > h2 { display: none; } .dhe .dhe-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); } .dhe .dhe-chip.warn .name { color: var(--danger); } .dhe .dhe-chip.loading { opacity: .55; } .dhe .dhe-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; } .dhe .dhe-stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); } .dhe .dhe-stepper button { width: 44px; min-height: 42px; border: 0; background: var(--surface-2); font-size: 20px; font-weight: 700; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dhe .dhe-stepper button:active { background: var(--accent-soft); } .dhe .dhe-stepper output { min-width: 128px; text-align: center; font-size: 14px; padding: 0 6px; } .dhe .dhe-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; } .dhe .dhe-seg button { min-height: 42px; padding: 0 12px; border: 0; background: var(--surface-2); font-weight: 600; font-size: 14px; } .dhe .dhe-seg button + button { border-inline-start: 1px solid var(--line); } .dhe .dhe-seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); } /* symbol picker: same idea as "more fonts" */ .dhe .dhe-sym-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; margin-bottom: 6px; } .dhe .dhe-sym-tabs button { min-height: 34px; padding: 0 1px; font-size: 13.5px; } /* the way out of a picker: filled, so it is found at a glance */ .dhe .dhe-more-tabs button[data-close] { padding: 0 12px; background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; } .dhe .dhe-more-tabs button[data-close]::before { content: \'✕\'; margin-inline-end: 7px; font-size: .9em; } .dhe .dhe-sym-tabs button[data-close] { grid-column: span 2; } .dhe .dhe-symbols { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 5px; } .dhe .dhe-sym { min-width: 0; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); padding: 5px; display: grid; place-items: center; cursor: pointer; } .dhe .dhe-sym svg { width: 30px; height: 30px; color: var(--ink); } .dhe .dhe-sym span { font-size: 12px; line-height: 1.2; color: var(--ink); } .dhe .dhe-sym[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); } .dhe.dhe-sym-open .dhe-toolbar, .dhe.dhe-sym-open .dhe-readout, .dhe.dhe-sym-open [data-el="panelText"], .dhe.dhe-sym-open [data-el="panelImg"] { display: none; } .dhe .dhe-credits { display: block; margin-top: 6px; font-size: 11.5px; color: var(--muted); text-align: center; } .dhe .dhe-sym:hover { border-color: var(--accent); } /* under the product: size and letter height, then edit / delete / move beside undo and redo. With a picker open only size and undo stay, on one line. */ .dhe .dhe-act-row { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; } .dhe .dhe-acts { display: flex; gap: 6px; } .dhe .dhe-acts[hidden], .dhe .dhe-acts [hidden] { display: none; } .dhe .dhe-act-row .dhe-undo { margin-inline-start: auto; } .dhe.dhe-more-open .dhe-acts, .dhe.dhe-sym-open .dhe-acts, .dhe.dhe-more-open .dhe-nudge, .dhe.dhe-sym-open .dhe-nudge, .dhe:not(.dhe-has-sel) .dhe-nudge { display: none; } .dhe.dhe-more-open .dhe-act-row, .dhe.dhe-sym-open .dhe-act-row { flex: 0 0 auto; margin-inline-start: auto; } .dhe .dhe-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .dhe .dhe-nudge-label { font-size: 13px; font-weight: 600; color: var(--muted); margin-inline-end: 4px; } .dhe .dhe-nudge button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); display: inline-grid; place-items: center; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .dhe .dhe-nudge button.wide { width: auto; padding: 0 14px; font-weight: 600; font-size: 14px; } .dhe .dhe-nudge button svg { width: 20px; height: 20px; } .dhe .dhe-nudge button:active { background: var(--accent-soft); border-color: var(--accent); } .dhe .dhe-issues { padding: 10px 14px; background: var(--danger-soft); color: var(--danger); border-radius: 10px; display: grid; gap: 4px; font-size: 14px; font-weight: 600; } .dhe details.dhe-settings { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; } .dhe details.dhe-settings summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; font-size: 15px; } .dhe details.dhe-settings .body { display: grid; gap: 10px; padding-bottom: 14px; font-size: 15px; } .dhe details.dhe-settings label { display: flex; gap: 8px; align-items: center; font-weight: 400; margin: 0; } .dhe details.dhe-settings input { width: 18px; height: 18px; accent-color: var(--accent); } .dhe .dhe-toast { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); margin: 0 auto; max-width: 520px; background: var(--ink); color: #fff; border-radius: 12px; padding: 12px 16px; font-weight: 600; font-size: 15px; box-shadow: 0 6px 24px rgba(0,0,0,.25); transition: opacity .2s, transform .2s; z-index: 2147483000; opacity: 0; transform: translateY(8px); pointer-events: none; text-align: center; } .dhe .dhe-toast.show { opacity: 1; transform: none; } /* computer: edit, delete, move and undo share one line, and it is tighter */ @media (min-width: 601px) { .dhe .dhe-act-row .dhe-btn, .dhe .dhe-nudge button, .dhe .dhe-nudge button.wide { min-height: 38px; height: 38px; } .dhe .dhe-acts .dhe-btn { padding: 0 10px; font-size: 14.5px; gap: 4px; } .dhe .dhe-acts .dhe-btn svg { width: 16px; height: 16px; } .dhe .dhe-acts, .dhe .dhe-nudge, .dhe .dhe-undo { gap: 4px; } .dhe .dhe-nudge { flex-wrap: nowrap; } .dhe .dhe-nudge-label { display: none; } .dhe .dhe-nudge button { width: 34px; } .dhe .dhe-nudge button.wide { padding: 0 8px; font-size: 13.5px; } .dhe .dhe-undo .dhe-btn.icon { width: 34px; } .dhe .dhe-size button { min-height: 44px; } .dhe .dhe-toolbar .dhe-btn { min-height: 40px; } .dhe .dhe-panel { padding: 10px; gap: 8px; } .dhe .dhe-chip { min-height: 48px; padding: 3px 8px; } } /* the customers\' h2 band only repeats what the fonts say */ .dhe [data-el="panelText"] > h2 { display: none; } /* the workshop\'s own page: everything in one screen, the download always at hand */ .dhe.dhe-studio { margin: 0; padding: 8px; gap: 7px; max-width: none; } .dhe.dhe-studio .dhe-panel-hint { display: none; } .dhe.dhe-studio .dhe-readout { min-height: 0; } .dhe .dhe-studio-save { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 6px; margin: 0 -8px -8px; padding: 8px; background: var(--ground); border-radius: 0 0 14px 14px; } .dhe .dhe-studio-save .dhe-btn { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 0 6px; font-size: 15px; } .dhe .dhe-studio-save .dhe-save-btn { flex: 2.4 1 0; width: auto; min-height: 46px; padding: 0 10px; font-size: 16.5px; border-radius: 10px; box-shadow: none; } /* on a computer: the product on one side, the tools on the other */ @media (min-width: 900px) { .dhe.dhe-studio { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: 14px; align-content: start; } .dhe.dhe-studio > * { grid-column: 2; } .dhe.dhe-studio > .dhe-stage-wrap { grid-column: 1; grid-row: 1 / span 6; align-content: start; } .dhe .dhe-studio-save { margin: 0; padding: 8px 0; } } /* studio: text round a circle */ .dhe .dhe-arc { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; } .dhe .dhe-arc .dhe-seg button { min-height: 34px; padding: 0 9px; white-space: nowrap; font-size: 13.5px; } .dhe .dhe-arc > span { display: inline-flex; gap: 10px; } .dhe .dhe-arc label { display: inline-flex; gap: 5px; align-items: center; margin: 0; font-size: 13.5px; font-weight: 400; color: var(--muted); } .dhe .dhe-arc input { width: 54px; min-height: 34px; border: 1px solid var(--line); border-radius: 8px; padding: 0 4px; text-align: center; font-size: 15px; background: var(--surface); } .dhe .dhe-arc small { flex-basis: 100%; font-size: 12.5px; color: var(--muted); } /* studio: the customer\'s picture */ .dhe .dhe-ai { display: flex; flex-wrap: wrap; gap: 6px; } .dhe .dhe-ai .dhe-btn { flex: 1 1 auto; min-height: 40px; padding: 0 10px; font-size: 14.5px; } .dhe .dhe-ink { display: flex; gap: 14px; align-items: center; font-size: 13.5px; color: var(--muted); } .dhe .dhe-ink label { display: flex; gap: 7px; align-items: center; margin: 0; font-weight: 400; } .dhe .dhe-ink label:first-child { flex: 1; } .dhe .dhe-ink input { accent-color: var(--accent); margin: 0; } .dhe .dhe-ink input[type="range"] { flex: 1; min-width: 60px; } .dhe .dhe-ink input[type="checkbox"] { width: 18px; height: 18px; } /* studio on a computer: product, text and fonts, symbols - all open, side by side */ .dhe.dhe-desk { grid-template-columns: minmax(0, 1fr) clamp(400px, 30vw, 520px) clamp(312px, 23vw, 430px); grid-template-rows: auto auto minmax(0, 1fr) auto; column-gap: 12px; row-gap: 8px; padding: 10px; height: calc(100vh - 112px); min-height: 520px; } .dhe.dhe-desk > * { grid-column: 2; } .dhe.dhe-desk > .dhe-stage-wrap { grid-column: 1; grid-row: 1 / span 3; align-content: start; } .dhe.dhe-desk > .dhe-toolbar { grid-row: 1; } .dhe.dhe-desk > [data-el="panelImg"] { grid-row: 2; } .dhe.dhe-desk > [data-el="panelText"] { grid-row: 3; align-self: start; max-height: 100%; overflow-y: auto; } .dhe.dhe-desk > .dhe-issues { grid-row: 4; padding: 7px 12px; } .dhe.dhe-desk > [data-el="symPanel"] { grid-column: 3; grid-row: 1 / span 3; align-content: start; overflow-y: auto; } .dhe.dhe-desk > .dhe-studio-save { grid-column: 3; grid-row: 4; margin: 0; padding: 0; border: 0; align-self: end; } .dhe.dhe-desk .dhe-studio-save .dhe-btn { padding: 0 4px; font-size: 14px; white-space: nowrap; } .dhe.dhe-desk .dhe-studio-save .dhe-save-btn { font-size: 15.5px; } .dhe.dhe-desk .dhe-studio-save .dhe-save-btn svg { width: 19px; height: 19px; } .dhe.dhe-desk > .dhe-settings { grid-column: 1; grid-row: 4; align-self: end; border: 0; background: none; padding: 0; } .dhe.dhe-desk .dhe-toast { left: auto; right: 24px; margin: 0; width: 400px; } .dhe.dhe-desk .dhe-edit { position: static; } .dhe.dhe-desk .dhe-edit textarea { box-shadow: none; font-size: 20px; } .dhe.dhe-desk .dhe-edit button, .dhe.dhe-desk [data-el="btnAddSym"], .dhe.dhe-desk [data-el="btnSwapSym"], .dhe.dhe-desk [data-close], .dhe.dhe-desk .dhe-fontscroll { display: none !important; } .dhe.dhe-desk .dhe-fonts { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 5px; overflow: visible; } .dhe.dhe-desk .dhe-font-row { display: contents; } .dhe.dhe-desk .dhe-settings summary { min-height: 32px; font-size: 13.5px; } .dhe.dhe-desk .dhe-panel { padding: 9px; gap: 7px; } .dhe.dhe-desk > .dhe-toast { grid-column: 1; } .dhe.dhe-desk .dhe-edit { position: static; } .dhe.dhe-desk .dhe-edit textarea { box-shadow: none; font-size: 20px; } .dhe.dhe-desk .dhe-edit button, .dhe.dhe-desk [data-el="btnAddSym"], .dhe.dhe-desk [data-el="btnSwapSym"], .dhe.dhe-desk [data-close], .dhe.dhe-desk .dhe-fontscroll { display: none !important; } .dhe.dhe-desk .dhe-fonts { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 5px; overflow: visible; } .dhe.dhe-desk .dhe-font-row { display: contents; } .dhe.dhe-desk .dhe-fonts .dhe-chip { width: auto; min-width: 0; min-height: 42px; padding: 2px 4px; } /* a font that can\'t write this text is no choice at all */ .dhe.dhe-desk .dhe-chip.warn:not([aria-pressed="true"]) { display: none; } .dhe.dhe-desk .dhe-more-tabs:not(.dhe-sym-tabs) { grid-template-columns: repeat(4, 1fr); } .dhe.dhe-desk .dhe-more-tabs button { min-height: 32px; font-size: 13.5px; } .dhe.dhe-desk .dhe-more-grid { max-height: none; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); } .dhe.dhe-desk .dhe-more-grid .dhe-chip { min-height: 36px; } .dhe.dhe-desk .dhe-sym-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); } .dhe.dhe-desk .dhe-symbols { grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); } .dhe.dhe-desk .dhe-toolbar { flex-wrap: nowrap; } .dhe.dhe-desk .dhe-toolbar .dhe-btn { flex: 1 1 0; } /* tall computer screens, customers\' page: the pickers open below the usual tools instead of in their place */ @media (min-width: 901px) and (min-height: 860px) { .dhe.dhe-more-open .dhe-fonts { display: grid; } .dhe.dhe-more-open .dhe-fontscroll { display: block; } .dhe.dhe-more-open .dhe-toolbar, .dhe.dhe-sym-open .dhe-toolbar, .dhe.dhe-more-open .dhe-readout, .dhe.dhe-sym-open .dhe-readout, .dhe.dhe-more-open .dhe-acts, .dhe.dhe-sym-open .dhe-acts { display: flex; } .dhe.dhe-has-sel.dhe-more-open .dhe-nudge, .dhe.dhe-has-sel.dhe-sym-open .dhe-nudge { display: flex; } .dhe.dhe-more-open .dhe-act-row, .dhe.dhe-sym-open .dhe-act-row { flex: 1 1 100%; } .dhe.dhe-sym-open [data-el="panelText"]:not([hidden]), .dhe.dhe-sym-open [data-el="panelImg"]:not([hidden]) { display: grid; } } @media (prefers-reduced-motion: reduce) { .dhe .dhe-toast { transition: none; } } /* phones: everything closer, so the fonts are in reach without scrolling far */ @media (max-width: 600px) { .dhe { gap: 8px; } .dhe .dhe-panel { padding: 10px; gap: 8px; } .dhe .dhe-fonts, .dhe .dhe-font-row { gap: 6px; } .dhe .dhe-chip { width: 84px; min-height: 44px; padding: 3px 6px; } .dhe .dhe-chip .sample { font-size: 16px; } .dhe .dhe-chip .name { font-size: 10.5px; } .dhe .dhe-fontscroll { margin-top: 2px; } .dhe .dhe-more-btn { min-height: 42px; font-size: 15px; } .dhe .dhe-more-grid { gap: 4px; } .dhe .dhe-symbols { gap: 4px; } .dhe .dhe-sym { min-height: 41px; padding: 4px; } .dhe .dhe-more-grid .dhe-chip { min-height: 35px; padding: 1px 4px; } .dhe .dhe-more-grid .dhe-chip .sample { font-size: 16px; } .dhe .dhe-size button { width: 50px; min-height: 42px; font-size: 26px; } .dhe .dhe-size-label { min-width: 72px; font-size: 16px; } .dhe .dhe-quick .dhe-fine { display: none; } .dhe .dhe-toolbar { flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; } .dhe .dhe-toolbar::-webkit-scrollbar { display: none; } .dhe .dhe-toolbar .dhe-btn { min-height: 42px; padding: 0 10px; font-size: 15px; white-space: nowrap; flex: 0 0 auto; } .dhe .dhe-acts .dhe-btn { min-height: 42px; padding: 0 11px; font-size: 15px; white-space: nowrap; } .dhe .dhe-row { gap: 8px; } .dhe .dhe-row .dhe-btn { min-height: 42px; padding: 0 12px; font-size: 15px; } .dhe .dhe-nudge-toggle { display: inline-flex; } .dhe .dhe-nudge { order: 3; flex: 1 1 100%; justify-content: center; } .dhe:not(.dhe-nudge-on) .dhe-nudge { display: none; } .dhe.dhe-nudge-on .dhe-nudge-toggle { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); } } @media (max-width: 420px) { .dhe { padding: 10px; } .dhe .dhe-stepper output { min-width: 108px; } } ';
+  const VERSION = '202612251349';
 
   // ------------------------------------------------------------------ config
 
@@ -1457,6 +1551,7 @@
   <section class="dhe-panel dhe-panel-hint" data-el="panelEmpty"><p class="dhe-hint">הקישו על הטקסט שעל המוצר כדי לכתוב ולערוך אותו. גררו בכל מקום על התמונה כדי להזיז, וצבטו בשתי אצבעות כדי לשנות גודל.</p></section>
   <section class="dhe-panel" data-el="panelText" hidden>
     <h2>טקסט</h2>
+    ${studio ? `<div class="dhe-arc" role="group" aria-label="קשת"><div class="dhe-seg"><button type="button" data-arc="">ישר</button><button type="button" data-arc="top" aria-label="קשת למעלה">קשת ⌒</button><button type="button" data-arc="bottom" aria-label="קשת למטה">קשת ⌣</button></div><span data-el="arcSet" hidden><label>קוטר<input data-el="arcD" inputmode="decimal" autocomplete="off" aria-label="קוטר בסנטימטרים">ס"מ</label><label>סיבוב<input data-el="arcDeg" inputmode="decimal" autocomplete="off" aria-label="סיבוב במעלות">°</label></span><small data-el="arcInfo" hidden></small></div>` : ''}
     <div class="dhe-fonts" data-el="fontChips" role="group" aria-label="גופן"></div>
     ${fontScrollBar()}
     <button class="dhe-btn dhe-more-btn" data-el="btnMoreFonts" type="button" aria-expanded="false">עוד גופנים</button>
@@ -1466,13 +1561,14 @@
     </div>
   </section>
   <section class="dhe-panel" data-el="panelImg" hidden>
-    <h2>הלוגו / התמונה שלכם</h2>
-    <p class="dhe-hint">המעצב שלנו יכין את הקובץ לחריטה ויאשר אותו איתכם לפני הביצוע. כאן קובעים את הגודל והמיקום.</p>
+    ${studio ? `<div class="dhe-ai"><button class="dhe-btn primary" data-ai="photo" type="button">תמונה לאיור · AI</button><button class="dhe-btn primary" data-ai="logo" type="button">ניקוי לוגו · AI</button><button class="dhe-btn" data-el="aiBack" type="button" hidden>חזרה למקור</button></div>
+    <div class="dhe-ink"><label>דק<input type="range" min="0" max="100" step="2" value="50" data-el="inkDark" aria-label="עובי הקווים">עבה</label><label><input type="checkbox" data-el="inkInv">היפוך</label></div>` : `<h2>הלוגו / התמונה שלכם</h2>
+    <p class="dhe-hint">המעצב שלנו יכין את הקובץ לחריטה ויאשר אותו איתכם לפני הביצוע. כאן קובעים את הגודל והמיקום.</p>`}
   </section>
   <div class="dhe-issues" data-el="issues" hidden aria-live="polite"></div>
   ${studio ? `<div class="dhe-save dhe-studio-save">
     <button class="dhe-btn primary dhe-save-btn" data-dl="dxf" type="button" title="קובץ DXF לחריטה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg><span>הורד עיצוב</span></button>
-    <button class="dhe-btn" data-dl="jpg" type="button" aria-label="תמונה ללקוח">תמונה</button><button class="dhe-btn" data-dl="svg" type="button">SVG</button><button class="dhe-btn" data-el="btnReset" type="button" aria-label="עיצוב חדש">חדש</button>
+    <button class="dhe-btn" data-dl="jpg" type="button" aria-label="תמונה ללקוח">תמונה</button><button class="dhe-btn" data-dl="svg" type="button">SVG</button><button class="dhe-btn" data-el="btnReset" type="button">דף חדש</button>
   </div>` : ''}
   <div class="dhe-save"${studio ? ' hidden style="display:none"' : ''}>
     <button class="dhe-btn primary dhe-save-btn" data-el="btnSave" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg><span>אישור סופי של העיצוב</span></button>
@@ -1549,11 +1645,11 @@
       .sort((a, b) => a.cy - b.cy || b.cx - a.cx);
 
     function layoutFor(o) {
-      const key = o.type === 'text' ? `t|${o.text}|${o.font}|${o.sizeMm}|${o.align}|${o.lineSpacing}` : `s|${o.symbol}|${o.widthMm}`;
+      const key = o.type === 'text' ? `t|${o.text}|${o.font}|${o.sizeMm}|${o.align}|${o.lineSpacing}|${o.arc ? [o.arc.d, o.arc.side, o.arc.deg] : ''}` : `s|${o.symbol}|${o.widthMm}`;
       let lay = layCache.get(key);
       if (!lay) {
         lay = o.type === 'text'
-          ? EE.layoutText({ text: o.text, fontId: o.font, sizeMm: o.sizeMm, align: o.align, lineSpacing: o.lineSpacing })
+          ? EE.layoutText({ text: o.text, fontId: o.font, sizeMm: o.sizeMm, align: o.align, lineSpacing: o.lineSpacing, arc: o.arc })
           : EE.layoutSymbol(SYMBOLS.find(s => s.id === o.symbol), o.widthMm);
         if (layCache.size > 400) layCache.clear();
         layCache.set(key, lay);
@@ -1566,6 +1662,8 @@
     // automatic "engraving look" (dark parts engraved, light parts left bare),
     // placed and sized like a symbol, and the original file is stored with the
     // design for the designer, who prepares it and confirms with the customer.
+    const studio = !!ctx.studioName;               // the workshop's own page
+    const desk = studio && window.innerWidth >= 1180;   // on a computer: everything open all the time
     const IMG_OPT = bridge.imageOption();          // { name, yes, price } or null
     const UPL_KEY = 'dh-editor-upl-';
     const UPLOADS = new Map();                     // id -> { id, name, type, blob, disp, w, h, ink:{} }
@@ -1605,11 +1703,32 @@
       return (u.ink[color] = c);
     }
 
+    // Studio: the picture is traced, and what shows is exactly what is engraved.
+    function traceOf(o, u) {
+      if (!u.t) u.t = window.DHTrace.grey(u.disp);
+      const inv = o.inv == null ? u.t.darkBg : o.inv, lv = Math.min(248, Math.max(8, u.t.otsu + ((o.dark == null ? 50 : o.dark) - 50) * 2.2 * (inv ? -1 : 1)));
+      const key = Math.round(lv) + (inv ? 'i' : '');
+      if (!u.tr || u.tr.key !== key) u.tr = { key, polys: window.DHTrace.trace(u.t, lv, inv), ink: {} };
+      return u.tr;
+    }
+    function tracedCanvas(o, u, color) {
+      const t = traceOf(o, u);
+      if (!t.ink[color]) {
+        const W = 1500, c = document.createElement('canvas');
+        c.width = W; c.height = Math.max(1, Math.round(W * u.h / u.w));
+        const g = c.getContext('2d');
+        g.setTransform(W, 0, 0, W, W / 2, c.height / 2); g.fillStyle = color;
+        g.fill(new Path2D(EE.polysToPathD(t.polys, 6)), 'evenodd');
+        t.ink[color] = c;
+      }
+      return t.ink[color];
+    }
+
     async function registerUpload(id, name, type, blob, persist) {
       const url = URL.createObjectURL(blob);
       try {
         const img = await loadImg(url);
-        const u = { id, name, type, blob, disp: fitCanvas(img, 900), w: img.naturalWidth, h: img.naturalHeight, ink: {} };
+        const u = { id, name, type, blob, disp: fitCanvas(img, studio ? 1600 : 900), w: img.naturalWidth, h: img.naturalHeight, ink: {} };
         UPLOADS.set(id, u);
         if (persist) {
           // A smaller copy survives a page reload (the draft); best effort.
@@ -1632,7 +1751,7 @@
       } catch (e) { return false; }
     }
     function pruneUploads() {
-      const keep = new Set(allObjects().filter(o => o.type === 'image').map(o => o.upl));
+      const keep = new Set(allObjects().filter(o => o.type === 'image').flatMap(o => [o.upl, o.src]));
       try {
         for (let i = localStorage.length - 1; i >= 0; i--) {
           const k = localStorage.key(i);
@@ -1659,7 +1778,7 @@
         // look). Its width IS widthMm, so the size/scale logic is the same as
         // for symbols.
         const u = UPLOADS.get(o.upl);
-        const ink = u ? inkCanvas(u, s.engrave.color) : null, op = s.engrave.opacity;
+        const ink = u ? (studio ? tracedCanvas(o, u, s.engrave.color) : inkCanvas(u, s.engrave.color)) : null, op = s.engrave.opacity;
         fo = new fabric.Rect(Object.assign({}, CTRL, { width: o.widthMm, height: o.widthMm * o.aspect, fill: 'rgba(0,0,0,0)', left: o.cx, top: o.cy }));
         fo._render = function (ctx) {
           const w = this.width, h = this.height;
@@ -1708,7 +1827,9 @@
       }
       return best;
     }
+    const arcOf = fo => { const o = findObj(fo.dhId); return o && o.arc && !fo.dhEmpty ? o.arc : null; };
     function clampFo(fo) {
+      if (arcOf(fo)) { fo.setCoords(); return; }
       const z = zoneAt(fo.left, fo.top);
       const hw = fo.width * fo.scaleX / 2, hh = fo.height * fo.scaleY / 2;
       fo.left = hw * 2 >= z.w ? z.x + z.w / 2 : Math.min(Math.max(fo.left, z.x + hw), z.x + z.w - hw);
@@ -1723,8 +1844,9 @@
     function snapClamp(fo) {
       const z = zoneAt(fo.left, fo.top), snap = 8 / k;
       guides.z = z;
-      guides.v = Math.abs(fo.left - (z.x + z.w / 2)) < snap; if (guides.v) fo.left = z.x + z.w / 2;
-      guides.h = Math.abs(fo.top - (z.y + z.h / 2)) < snap; if (guides.h) fo.top = z.y + z.h / 2;
+      const ic = arcOf(fo) ? fo.dhIc : { x: 0, y: 0 };          // an arc snaps by the centre of its circle
+      guides.v = Math.abs(fo.left - ic.x - (z.x + z.w / 2)) < snap; if (guides.v) fo.left = z.x + z.w / 2 + ic.x;
+      guides.h = Math.abs(fo.top - ic.y - (z.y + z.h / 2)) < snap; if (guides.h) fo.top = z.y + z.h / 2 + ic.y;
       clampFo(fo);
     }
     function limitScale(fo, sc) {
@@ -1734,7 +1856,7 @@
       if (o && o.type === 'text') sMin = 2 / o.sizeMm;
       if (o && o.type === 'symbol') sMin = 3 / o.widthMm;
       if (o && o.type === 'image') sMin = 5 / o.widthMm;
-      return Math.max(sMin, Math.min(sMax, sc));
+      return Math.max(sMin, arcOf(fo) ? Math.min(6, sc) : Math.min(sMax, sc));
     }
     function commitScale(fo) {
       const o = findObj(fo.dhId);
@@ -1743,8 +1865,10 @@
       if (Math.abs(sc - 1) > 1e-6) {
         if (o.type === 'text') { o.sizeMm = round2(o.sizeMm * sc); o.prefSizeMm = o.sizeMm; } else o.widthMm = round2(o.widthMm * sc);
       }
-      o.cx = fo.left - fo.dhIc.x * sc;
-      o.cy = fo.top - fo.dhIc.y * sc;
+      if (!arcOf(fo)) {
+        o.cx = fo.left - fo.dhIc.x * sc;
+        o.cy = fo.top - fo.dhIc.y * sc;
+      }
       placeObject(o, { select: true });
       guides.v = guides.h = false;
       syncPanel(false);
@@ -1776,7 +1900,7 @@
       const before = o[key];
       if (o.type === 'text' && o.prefSizeMm && o.sizeMm < o.prefSizeMm) o.sizeMm = o.prefSizeMm;
       let fo = buildFabric(o);
-      if (!fo.dhEmpty && (fo.width > A.w || fo.height > A.h)) {
+      if (!fo.dhEmpty && !o.arc && (fo.width > A.w || fo.height > A.h)) {
         o[key] = round2(o[key] * Math.min(A.w / fo.width, A.h / fo.height) * 0.97);
         fo = buildFabric(o);
       }
@@ -1900,9 +2024,10 @@
     function fitStage() {
       const s = surf();
       const avail = E.stageWrap.clientWidth;
-      if (!avail || avail === lastWidth) return;
-      lastWidth = avail;
-      const maxH = Math.max(ctx.studioName ? 180 : 220, (window.innerHeight || 700) * (ctx.studioName ? (window.innerWidth >= 900 ? 0.62 : 0.32) : 0.55));
+      const fit = avail + (desk ? window.innerHeight / 1e5 : 0);
+      if (!avail || fit === lastWidth) return;
+      lastWidth = fit;
+      const maxH = Math.max(ctx.studioName ? 180 : 220, (window.innerHeight || 700) * (ctx.studioName ? (desk ? Math.max(0.4, 1 - 262 / (window.innerHeight || 700)) : window.innerWidth >= 900 ? 0.62 : 0.32) : 0.55));
       const W = Math.round(Math.min(avail, maxH * s.img.w / s.img.h));
       const H = Math.round(W * s.img.h / s.img.w);
       E.stage.style.width = W + 'px';
@@ -2048,6 +2173,12 @@
         const gz = (surf().zonesMm && guides.z) || { x: 0, y: 0, w: A.w, h: A.h };
         if (guides.v) { c.beginPath(); c.moveTo(gz.x + gz.w / 2, gz.y); c.lineTo(gz.x + gz.w / 2, gz.y + gz.h); c.stroke(); }
         if (guides.h) { c.beginPath(); c.moveTo(gz.x, gz.y + gz.h / 2); c.lineTo(gz.x + gz.w, gz.y + gz.h / 2); c.stroke(); }
+        const am = activeModel();
+        if (am && am.arc) {
+          c.strokeStyle = 'rgba(47,111,214,0.75)'; c.lineWidth = px; c.setLineDash([5 * px, 5 * px]);
+          c.beginPath(); c.arc(am.cx, am.cy, am.arc.d / 2, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
+          c.beginPath(); c.moveTo(am.cx - 6 * px, am.cy); c.lineTo(am.cx + 6 * px, am.cy); c.moveTo(am.cx, am.cy - 6 * px); c.lineTo(am.cx, am.cy + 6 * px); c.stroke();
+        }
         for (const id of badIds) {
           const fo = foMap.get(id);
           if (!fo) continue;
@@ -2116,7 +2247,57 @@
       afterChange(true);
     });
 
+    // ---- computer: the text box, the fonts and the symbols are always there.
+    // They work on the selected text, or on the last one when none is selected.
+    let deskTab = null;
+    const deskText = () => { const o = activeModel(); return o && o.type === 'text' ? o : textToReturn() || cur().objects.find(x => x.type === 'text') || null; };
+    function selectObj(o) { const fo = foMap.get(o.id); if (fo && canvas.getActiveObject() !== fo) { canvas.setActiveObject(fo); canvas.requestRenderAll(); } }
+    // ---- text round a circle, by its exact diameter
+    const arcText = () => (desk ? deskText() : activeModel());
+    const cm2 = mm => String(Math.round(mm * 10) / 100);
+    function paintArc() {
+      if (!studio) return;
+      const o = arcText(), a = o && o.type === 'text' && o.arc;
+      for (const b of all('[data-arc]')) b.setAttribute('aria-pressed', String((a ? a.side : '') === b.dataset.arc));
+      E.arcSet.hidden = E.arcInfo.hidden = !a;
+      if (!a) return;
+      if (document.activeElement !== E.arcD) E.arcD.value = cm2(a.d);
+      if (document.activeElement !== E.arcDeg) E.arcDeg.value = String(a.deg || 0);
+      let lo = Infinity, hi = 0;
+      for (const p of layoutFor(o).polys) for (const [x, y] of p) { const q = Math.hypot(x, y); if (q < lo) lo = q; if (q > hi) hi = q; }
+      E.arcInfo.textContent = 'הקוטר לפי בסיס האותיות.' + (hi ? ` הטקסט בין ${cm2(lo * 2)} ל-${cm2(hi * 2)} ס"מ.` : '');
+    }
+    function setArc(change) {
+      const o = arcText();
+      if (!o || o.type !== 'text') return;
+      const A = surf().areaMm;
+      if (change.side === '') { if (!o.arc) return; delete o.arc; o.cx = A.w / 2; o.cy = A.h / 2; } else {
+        const first = !o.arc;
+        o.arc = Object.assign({ d: round2(Math.min(A.w, A.h) * 0.8), side: 'top', deg: 0 }, o.arc, change);
+        if (first) {                      // the circle's centre on the centre of the area
+          o.cx = A.w / 2; o.cy = A.h / 2;
+          const lay = layoutFor(o), room = Math.min(A.w, A.h) / 2 - lay.letterHeightMm * 1.35;
+          if (o.text.trim() && room > 5 && o.arc.d / 2 > room) o.arc.d = round2(room * 2);
+        }
+      }
+      placeObject(o, { select: true });
+      syncPanel(false);
+      afterChange(true);
+    }
+    function syncDesk(o) {
+      const t = deskText();
+      if (!editingId) { E.editTa.value = t ? t.text : ''; if (t) E.editTa.style.fontFamily = `"dh-${t.font}", system-ui, sans-serif`; fitEditBox(); }
+      if (!o || o.type !== 'text') { if (t) { if (E.fontChips.children.length) updateFontChips(t); else buildFontChips(t); } }
+      if (o && o.type === 'symbol') pickId = o.id; else pickId = null;
+      markPicked();
+    }
+    function deskFonts(o) {                    // the list follows the language being typed
+      const tab = scriptOf(o.text) || (hasHebrew(o.text) || !/[A-Za-z]/.test(o.text) ? 'he' : 'en');
+      if (tab !== deskTab) { deskTab = tab; buildMoreFonts(tab); }
+    }
+
     async function pickFont(f, b) {
+      if (desk && !(activeModel() || {}).font) { const t = deskText(); if (t) selectObj(t); }
       const m = activeModel();
       if (!m || m.type !== 'text') return;
       if (!EE.hasFont(f.id)) {
@@ -2150,6 +2331,7 @@
     let moreTab = null, moreSeen = null;
     const hasHebrew = t => /[א-ת]/.test(t || '');
     function toggleMoreFonts(open) {
+      if (desk) return;
       if (open === !E.moreFonts.hidden) return;
       E.moreFonts.hidden = !open;
       // while open, everything between the product and the fonts steps aside
@@ -2165,12 +2347,13 @@
     // The product and the open picker on one screen, once: after this, trying
     // fonts or symbols needs no scrolling.
     function showWithProduct(panel) {
+      if (desk) return;
       const top = E.stageWrap.getBoundingClientRect().top;
       if (top < 0 || panel.getBoundingClientRect().bottom > window.innerHeight - 110) window.scrollBy({ top: top - 6, behavior: 'smooth' });
     }
     // Loads a font when its button scrolls into view inside `box`.
     function lazyFonts(box) {
-      const load = id => ensureFont(id).then(() => { const o = activeModel(); if (o && o.type === 'text') updateFontChips(o); })
+      const load = id => ensureFont(id).then(() => { const o = desk ? deskText() : activeModel(); if (o && o.type === 'text') updateFontChips(o); })
         .catch(() => { const b = box.querySelector(`[data-font="${id}"]`); if (b) b.classList.remove('loading'); });
       if (!('IntersectionObserver' in window)) return { observe: b => load(b.dataset.font), disconnect() {} };
       const io = new IntersectionObserver(es => {
@@ -2192,7 +2375,7 @@
         E.moreGrid.appendChild(b);
         moreSeen.observe(b);
       }
-      const o = activeModel();
+      const o = desk ? deskText() : activeModel();
       if (o && o.type === 'text') updateFontChips(o);
     }
 
@@ -2229,13 +2412,14 @@
 
     function updateFontChips(o) {
       if (!o || o.type !== 'text') return;
+      if (desk) deskFonts(o);
       if (scriptOf(o.text) !== stripScript) { buildFontChips(o); return; }
       const line = (o.text.split('\n').find(l => l.trim()) || '').trim();
       const only = re => [...line.replace(re, ' ').replace(/ +/g, ' ').trim()].slice(0, 12).join('').trim();
       const heSample = only(/[^\u0590-\u05FF ]/g) || 'אבג';
-      const enSample = only(/[^A-Za-z ]/g) || 'Abc';
+      const enSample = only(/[^A-Za-z ]/g) || 'Abc', heOnly = desk && !hasHebrew(line) && /[A-Za-z]/.test(line) ? enSample : heSample;
       const ruSample = only(/[^\u0400-\u04FF ]/g) || 'Абв', arSample = only(/[^\u0600-\u06FF ]/g) || 'أبجد';
-      const sample = (f, sc) => (sc === 'ru' ? ruSample : sc === 'ar' ? arSample : f.en ? enSample : heSample);
+      const sample = (f, sc) => (sc === 'ru' ? ruSample : sc === 'ar' ? arSample : f.en ? enSample : heOnly);
       const clean = EE.cleanText(o.text);
       for (const b of [...E.fontChips.querySelectorAll('.dhe-chip'), ...E.moreGrid.querySelectorAll('.dhe-chip')]) {
         const f = FONTS.find(x => x.id === b.dataset.font);
@@ -2264,8 +2448,11 @@
       if (editingId && (!o || o.id !== editingId)) endEdit();
       E.quick.hidden = !o;
       E.panelEmpty.hidden = !!o;
-      E.panelText.hidden = !(o && o.type === 'text');
+      E.panelText.hidden = !desk && !(o && o.type === 'text');
       if (E.panelText.hidden) toggleMoreFonts(false);
+      paintImagePanel();
+      if (desk) syncDesk(o);
+      paintArc();
       // what can be done with the selected object, right under the product
       E.actions.hidden = !o;
       root.classList.toggle('dhe-has-sel', !!o);
@@ -2274,7 +2461,7 @@
       E.iReplace.hidden = !(o && o.type === 'image');
       E.btnDelete.setAttribute('aria-label', !o ? 'מחיקה' : o.type === 'text' ? 'מחיקת הטקסט' : o.type === 'symbol' ? 'מחיקת הסמל: ' + symLabel(o.symbol) : 'מחיקת הלוגו / התמונה');
       if (o && o.type === 'text') lastTextId = o.id;
-      E.btnAddText.textContent = !textToReturn() ? '+ טקסט' : o && o.type === 'text' ? '+ עוד טקסט' : 'חזרה לטקסט';
+      E.btnAddText.textContent = desk ? '+ עוד טקסט' : !textToReturn() ? '+ טקסט' : o && o.type === 'text' ? '+ עוד טקסט' : 'חזרה לטקסט';
       E.panelImg.hidden = !(o && o.type === 'image');
       // Selecting/tapping any object collapses the "בחרו סמל" picker grid,
       // so it doesn't linger over the text panel and confuse the customer.
@@ -2333,7 +2520,7 @@
         btn.innerHTML = symIcon(sym);
         // not everyone knows the zodiac signs by sight
         if (cat === 'zodiac') { const n = document.createElement('span'); n.textContent = sym.label.replace('מזל ', ''); btn.appendChild(n); }
-        btn.addEventListener('click', () => pickSymbol(sym));
+        btn.addEventListener('click', e => { if (desk && e.shiftKey) pickId = null; pickSymbol(sym); });
         E.symGrid.appendChild(btn);
       }
       markPicked();
@@ -2343,6 +2530,7 @@
       for (const b of E.symGrid.children) b.setAttribute('aria-pressed', String(!!o && o.symbol === b.dataset.sym));
     }
     function toggleSymbols(open, swapObj) {
+      if (desk) return;
       if (open === !E.symPanel.hidden) return;
       if (open) {
         toggleMoreFonts(false);
@@ -2435,18 +2623,77 @@
     // Customer image: one per order (one paid upgrade). `replaceObj` swaps the
     // file of an image already placed, keeping its spot and width.
     let replaceObj = null;
+    // Studio: a transparent file goes on white, and a white logo made for dark
+    // backgrounds turns black, so it is not lost.
+    async function plainPicture(file) {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = await loadImg(url), W0 = img.naturalWidth || 1000, H0 = img.naturalHeight || 1000, k0 = Math.min(1, 1600 / Math.max(W0, H0));
+        const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(W0 * k0)); c.height = Math.max(1, Math.round(H0 * k0));
+        const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+        const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+        let clear = 0, ink = 0, lum = 0;
+        for (let i = 0; i < p.length; i += 4) { if (p[i + 3] < 30) clear++; else if (p[i + 3] > 200) { ink++; lum += p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11; } }
+        if (clear > p.length / 4 * 0.03 && ink && lum / ink > 190) { for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = 0; g.putImageData(d, 0, 0); }
+        return await canvasBlob(fitCanvas(c, 1600), 'image/png');
+      } finally { URL.revokeObjectURL(url); }
+    }
+
+    // ---- photo or logo -> clean artwork for engraving, by AI
+    const converting = new Map();              // object id -> when it started
+    async function convertImage(kind) {
+      const o = activeModel();
+      if (!o || o.type !== 'image' || !ctx.convert || converting.has(o.id)) return;
+      const srcId = o.src || o.upl, src = UPLOADS.get(srcId);
+      if (!src) return;
+      converting.set(o.id, { t: Date.now(), kind });
+      const tick = setInterval(paintImagePanel, 1000);
+      paintImagePanel();
+      try {
+        const out = await ctx.convert(fitCanvas(src.disp, 1536).toDataURL('image/jpeg', 0.93), kind, src.w, src.h);
+        const c = trimPicture(fitCanvas(await loadImg(out), 1600)), u = await registerUpload(uid(), src.name, 'image/png', await canvasBlob(c, 'image/png'), true), x = findObj(o.id);
+        if (!x) return;
+        const asp = u.h / u.w, w = x.widthMm, h = w * x.aspect;
+        x.src = srcId; x.upl = u.id; x.aspect = asp; x.widthMm = round2(Math.min(w, h / asp)); x.dark = 50; x.inv = false;
+        placeObject(x, { select: activeModel() === x || !activeModel() });
+        syncPanel(true); afterChange(true); pruneUploads();
+        toast(kind === 'logo' ? 'הלוגו מוכן. בדקו כל אות מול המקור' : 'האיור מוכן');
+      } catch (e) { console.error('[DHEditor] convert', e); toast(e.message || 'ההמרה לא הצליחה. נסו שוב'); } finally { clearInterval(tick); converting.delete(o.id); paintImagePanel(); }
+    }
+    function trimPicture(c) {
+      const W = c.width, H = c.height, p = c.getContext('2d').getImageData(0, 0, W, H).data;
+      let x0 = W, y0 = H, x1 = -1, y1 = -1;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (p[(y * W + x) * 4 + 1] < 170) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (x1 < x0) return c;
+      const m = Math.round(Math.max(W, H) * 0.008) + 2, a = Math.max(0, x0 - m), b = Math.max(0, y0 - m), w = Math.min(W, x1 + m) - a, h = Math.min(H, y1 + m) - b;
+      const o = document.createElement('canvas'); o.width = w; o.height = h; o.getContext('2d').drawImage(c, a, b, w, h, 0, 0, w, h);
+      return o;
+    }
+    function paintImagePanel() {
+      const o = activeModel();
+      if (!studio || !o || o.type !== 'image') return;
+      const run = converting.get(o.id), u = UPLOADS.get(o.upl);
+      for (const b of all('[data-ai]')) {
+        b.disabled = !!run;
+        b.textContent = run && run.kind === b.dataset.ai ? `ממיר… ${Math.round((Date.now() - run.t) / 1000)} שנ'` : b.dataset.ai === 'photo' ? 'תמונה לאיור · AI' : 'ניקוי לוגו · AI';
+      }
+      E.aiBack.hidden = !o.src || !!run;
+      E.inkDark.value = o.dark == null ? 50 : o.dark;
+      if (u) { traceOf(o, u); E.inkInv.checked = o.inv == null ? u.t.darkBg : o.inv; }
+    }
+
     async function addImageFile(file) {
       if (!file) return;
       if (!/^image\//.test(file.type || '') && !/\.(png|jpe?g|webp|gif)$/i.test(file.name || '')) { toast('אפשר להעלות קובץ תמונה בלבד (JPG או PNG)'); return; }
       if (file.size > 25 * 1024 * 1024) { toast('הקובץ גדול מדי (עד 25MB)'); return; }
       const target = replaceObj; replaceObj = null;
-      if (!target && imageObjs().length) { toast('אפשר לוגו / תמונה אחת. כדי להחליף, בחרו אותה ולחצו "החלפת קובץ".'); return; }
+      if (!target && imageObjs().length >= (studio ? 8 : 1)) { toast('אפשר לוגו / תמונה אחת. כדי להחליף, בחרו אותה ולחצו "החלפת קובץ".'); return; }
       toast('מעלה את הקובץ…');
       let u;
       try {
         // Keep the original when it is a small JPG/PNG; otherwise a high-quality copy.
         let blob = file, type = file.type;
-        if (!(/^image\/(png|jpeg)$/.test(type) && file.size <= 2.8 * 1024 * 1024)) {
+        if (studio) { blob = await plainPicture(file); type = 'image/png'; } else if (!(/^image\/(png|jpeg)$/.test(type) && file.size <= 2.8 * 1024 * 1024)) {
           const url = URL.createObjectURL(file);
           try {
             const img = await loadImg(url);
@@ -2459,7 +2706,7 @@
       const s = surf(), spot = freeSpot(), A = zoneAt(spot.cx, spot.cy, s), aspect = u.h / u.w;
       let o = target && findObj(target.id);
       if (o) {
-        o.upl = u.id; o.aspect = aspect; o.name = u.name;
+        o.upl = u.id; o.aspect = aspect; o.name = u.name; delete o.src; delete o.dark; delete o.inv;
       } else {
         const widthMm = round2(Math.min(A.w * 0.6, (A.h * 0.7) / aspect));
         o = { id: uid(), type: 'image', upl: u.id, name: u.name, aspect, widthMm, ...spot };
@@ -2582,7 +2829,8 @@
       E.editTa.style.fontFamily = `"dh-${o.font}", system-ui, sans-serif`;
       E.editTa.style.textAlign = o.align === 'left' ? 'left' : o.align === 'right' ? 'right' : 'center';
       fitEditBox();
-      E.editTa.focus({ preventScroll: true });
+      if (document.activeElement !== E.editTa) E.editTa.focus({ preventScroll: true });
+      if (desk) return;
       const len = E.editTa.value.length;
       try { E.editTa.setSelectionRange(len, len); } catch (e) { /* ok */ }
       const r = E.stage.getBoundingClientRect();
@@ -2593,7 +2841,7 @@
     function endEdit(commit) {
       if (!editingId) return;
       editingId = null;
-      E.editBox.hidden = true;
+      E.editBox.hidden = !desk;
       clearTimeout(typingTimer);
       if (commit !== false) pushHistory();
     }
@@ -2650,6 +2898,12 @@
           total++; texts++;
           const lay = layoutFor(o);
           const short = [...o.text.replace(/\n/g, ' ')].slice(0, 18).join('');
+          if (o.arc && lay.polys.length) {
+            const A = s.areaMm, e = s.area.shape === 'ellipse';
+            const out = lay.polys.some(p => p.some(([x, y]) => { const X = x + o.cx, Y = y + o.cy; return e ? ((X - A.w / 2) / (A.w / 2)) ** 2 + ((Y - A.h / 2) / (A.h / 2)) ** 2 > 1.0005 : X < -0.01 || Y < -0.01 || X > A.w + 0.01 || Y > A.h + 0.01; }));
+            if (out) issues.push({ id: o.id, surf: s.key, msg: `"${short}" חורג מהאזור. הקטינו את הקוטר או את האותיות.` });
+            if (lay.layoutW > Math.PI * (o.arc.d - (o.arc.side === 'bottom' ? lay.letterHeightMm : 0)) * 0.97) issues.push({ id: o.id, surf: s.key, msg: `"${short}" ארוך מדי לקוטר הזה, והאותיות עולות זו על זו.` });
+          }
           if (lay.missing.length) issues.push({ id: o.id, surf: s.key, msg: `${s.label}: בגופן "${fontLabel(o.font)}" אין את התווים ${lay.missing.join(' ')}. בחרו גופן אחר או מחקו אותם.` });
           const need = Math.max(s.minLetterMm, (FONTS.find(f => f.id === o.font) || {}).minMm || 0);
           if (lay.letterHeightMm < need) issues.push({ id: o.id, surf: s.key, msg: `${s.label}: "${short}" קטן מדי לחריטה${need > s.minLetterMm ? ' בגופן הזה' : ''}. גובה האות ${fmt(lay.letterHeightMm)} מ״מ, והמינימום הוא ${need} מ״מ.` });
@@ -2882,7 +3136,11 @@
     function surfacePolys(s) {
       const objs = state.surfaces[s.key].objects.filter(o => o.type !== 'text' || o.text.trim());
       const all = [];
-      for (const o of objs) if (o.type !== 'image') all.push(...EE.translate(layoutFor(o).polys, o.cx, o.cy));
+      for (const o of objs) {
+        if (o.type !== 'image') { all.push(...EE.translate(layoutFor(o).polys, o.cx, o.cy)); continue; }
+        const u = studio && UPLOADS.get(o.upl);
+        if (u) for (const p of traceOf(o, u).polys) all.push(p.map(q => [q[0] * o.widthMm + o.cx, q[1] * o.widthMm + o.cy]));
+      }
       return { objs, polys: EE.union(all, 'nonzero') };
     }
 
@@ -2896,14 +3154,14 @@
         if (!objs.length) continue;
         const area = { w: s.areaMm.w, h: s.areaMm.h, shape: s.area.shape };
         // where the customer's image goes: a frame on its own LOGO layer
-        const marks = objs.filter(o => o.type === 'image').map(o => {
+        const marks = objs.filter(o => o.type === 'image' && !studio).map(o => {
           const w = o.widthMm, h = o.widthMm * o.aspect;
           return { x0: o.cx - w / 2, y0: o.cy - h / 2, x1: o.cx + w / 2, y1: o.cy + h / 2 };
         });
         const zones = s.zonesMm || null;
         files.push({ name: `${id}_${s.fileLabel}.dxf`, data: EE.toDXF(polys, area, { origin, guide, marks, zones }) });
         files.push({ name: `${id}_${s.fileLabel}.svg`, data: EE.toSVG(polys, area, { guide, marks, zones }) });
-        files.push({ name: `${id}_${s.fileLabel}_preview.jpg`, data: await previewBlob(s, polys, objs) });
+        files.push({ name: `${id}_${s.fileLabel}_preview.jpg`, data: await previewBlob(s, polys, studio ? [] : objs) });
         const imgFiles = {};
         for (const o of objs) {
           const u = o.type === 'image' && UPLOADS.get(o.upl);
@@ -2916,7 +3174,7 @@
           key: s.key, fileLabel: s.fileLabel, areaMm: s.areaMm, zonesMm: s.zonesMm || undefined,
           label: plainLabel(s), color: state.surfaces[s.key].color || undefined,
           objects: objs.map(o => o.type === 'text'
-            ? { type: 'text', text: o.text, font: o.font, fontLabel: fontLabel(o.font), sizeMm: o.sizeMm, align: o.align, lineSpacing: o.lineSpacing, cxMm: round2(o.cx), cyMm: round2(o.cy) }
+            ? { type: 'text', text: o.text, font: o.font, fontLabel: fontLabel(o.font), sizeMm: o.sizeMm, align: o.align, lineSpacing: o.lineSpacing, arc: o.arc, cxMm: round2(o.cx), cyMm: round2(o.cy) }
             : o.type === 'image'
               ? { type: 'image', file: imgFiles[o.id] || null, originalName: o.name || '', widthMm: round2(o.widthMm), heightMm: round2(o.widthMm * o.aspect), cxMm: round2(o.cx), cyMm: round2(o.cy), note: 'קובץ של הלקוח — להכנה ידנית ואישור מול הלקוח' }
               : { type: 'symbol', symbol: o.symbol, symbolLabel: symLabel(o.symbol), widthMm: o.widthMm, cxMm: round2(o.cx), cyMm: round2(o.cy) }),
@@ -2970,11 +3228,12 @@
         o.cx = n.areaMm.w / 2 + (o.cx - old.w / 2) * f;
         o.cy = n.areaMm.h / 2 + (o.cy - old.h / 2) * f;
         if (o.type === 'text') { o.sizeMm = round2(o.sizeMm * f); o.prefSizeMm = round2((o.prefSizeMm || o.sizeMm) * f); } else o.widthMm = round2(o.widthMm * f);
+        if (o.arc) o.arc = Object.assign({}, o.arc, { d: round2(o.arc.d * f) });
         if (o.type === 'text' && !o.text.trim()) o.sizeMm = o.prefSizeMm = n.defaultTextMm;
       }
       Object.assign(s, n);
       renderSurface();
-      hist.stack = []; hist.idx = -1;
+      if (old.w !== n.areaMm.w || old.h !== n.areaMm.h) { hist.stack = []; hist.idx = -1; }
       afterChange(true);
     }
 
@@ -3103,7 +3362,7 @@
       const fo = canvas.getActiveObject();
       if (!fo) return false;
       const A = surf().areaMm, s = nudgeStep();
-      if (dir === 'center') { const z = zoneAt(fo.left, fo.top); fo.left = z.x + z.w / 2; fo.top = z.y + z.h / 2; }
+      if (dir === 'center') { const z = zoneAt(fo.left, fo.top), ic = arcOf(fo) ? fo.dhIc : { x: 0, y: 0 }; fo.left = z.x + z.w / 2 + ic.x; fo.top = z.y + z.h / 2 + ic.y; }
       else if (dir === 'left') fo.left -= s;
       else if (dir === 'right') fo.left += s;
       else if (dir === 'up') fo.top -= s;
@@ -3172,7 +3431,7 @@
       // not one more box. A second box is offered only while a text is selected.
       E.btnAddText.addEventListener('click', () => {
         const o = activeModel(), t = textToReturn();
-        if (t && !(o && o.type === 'text')) {
+        if (!desk && t && !(o && o.type === 'text')) {
           canvas.setActiveObject(foMap.get(t.id));
           canvas.requestRenderAll();
           syncPanel(true);
@@ -3201,6 +3460,56 @@
         E.iReplace.addEventListener('click', () => { replaceObj = activeModel(); E.imgFile.value = ''; E.imgFile.click(); });
         E.imgFile.addEventListener('change', () => addImageFile(E.imgFile.files && E.imgFile.files[0]));
       }
+      if (studio) {
+        const pick = o => { replaceObj = o; E.imgFile.value = ''; E.imgFile.click(); };
+        E.btnAddImg.hidden = false; E.btnAddImg.textContent = '+ לוגו / תמונה';
+        E.btnAddImg.addEventListener('click', () => pick(null));
+        E.iReplace.addEventListener('click', () => pick(activeModel()));
+        E.imgFile.setAttribute('accept', 'image/*');
+        E.imgFile.addEventListener('change', () => addImageFile(E.imgFile.files && E.imgFile.files[0]));
+        for (const b of all('[data-ai]')) b.addEventListener('click', () => convertImage(b.dataset.ai));
+        for (const b of all('[data-arc]')) b.addEventListener('click', () => setArc({ side: b.dataset.arc }));
+        const num = (el, min, max, key, mul) => {
+          const go = () => { const v = parseFloat(el.value.replace(',', '.')); if (v >= min && v <= max) { const q = Math.round(v * mul * 1000) / 1000, o = arcText(); if (o && o.arc && o.arc[key] !== q) setArc({ [key]: q }); } };
+          el.addEventListener('input', go); el.addEventListener('blur', paintArc); el.addEventListener('focus', () => el.select());
+          el.addEventListener('keydown', e => { if (e.key === 'Enter') el.blur(); });
+        };
+        num(E.arcD, 0.5, 300, 'd', 10); num(E.arcDeg, -360, 360, 'deg', 1);
+        E.aiBack.addEventListener('click', () => {
+          const o = activeModel(), u = o && UPLOADS.get(o.src); if (!u) return;
+          const w = o.widthMm, h = w * o.aspect;
+          o.upl = o.src; o.aspect = u.h / u.w; o.widthMm = round2(Math.min(w, h / o.aspect)); delete o.src; delete o.dark; delete o.inv;
+          placeObject(o, { select: true }); syncPanel(true); afterChange(true);
+        });
+        let inkT = null;
+        const ink = () => { const o = activeModel(); if (!o || o.type !== 'image') return; o.dark = +E.inkDark.value; o.inv = E.inkInv.checked; placeObject(o, { select: true }); afterChange(true); };
+        E.inkDark.addEventListener('input', () => { clearTimeout(inkT); inkT = setTimeout(ink, 90); });
+        E.inkInv.addEventListener('change', ink);
+        // a logo can also be dropped on the page or pasted
+        const typing = e => /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '') && e.target.type !== 'range' && e.target.type !== 'checkbox';
+        const busy = () => root.offsetParent === null;
+        document.addEventListener('dragover', e => e.preventDefault());
+        document.addEventListener('drop', e => { e.preventDefault(); const f = [...((e.dataTransfer && e.dataTransfer.files) || [])]; if (f.length && !busy()) { replaceObj = null; addImageFile(f[0]); } });
+        document.addEventListener('paste', e => { const f = [...((e.clipboardData && e.clipboardData.files) || [])].find(x => /^image\//.test(x.type)); if (f && !busy()) { e.preventDefault(); replaceObj = null; addImageFile(f); } });
+        const ARROWS = { ArrowRight: 'right', ArrowLeft: 'left', ArrowUp: 'up', ArrowDown: 'down' };
+        document.addEventListener('keydown', e => {
+          if (busy()) return;
+          const mod = e.ctrlKey || e.metaKey;
+          if (mod && e.code === 'KeyS') { e.preventDefault(); root.querySelector('[data-dl="dxf"]').click(); return; }
+          if (typing(e)) return;
+          if (mod && e.code === 'KeyZ') { e.preventDefault(); (e.shiftKey ? E.btnRedo : E.btnUndo).click(); } else if (mod && e.code === 'KeyY') { e.preventDefault(); E.btnRedo.click(); } else if (ARROWS[e.key] && canvas.getActiveObject() && !(e.target && e.target.type === 'range')) {
+            e.preventDefault(); nudge(ARROWS[e.key]); commitMove(canvas.getActiveObject());
+          } else if ((e.key === 'Delete' || e.key === 'Backspace') && activeModel() && !root.contains(e.target)) { e.preventDefault(); deleteActive(); }
+        });
+      }
+      if (desk) {
+        E.editTa.addEventListener('focus', () => {
+          if (editingId) return;
+          const t = deskText();
+          if (t) startEdit(t); else addText();
+        });
+        E.editTa.addEventListener('blur', () => endEdit());
+      }
       E.btnSave.addEventListener('click', save);
       for (const b of all('[data-dl]')) b.addEventListener('click', () => downloadOne(b.dataset.dl, (ctx.studioName && ctx.studioName()) || 'harita-design').catch(e => { console.error('[DHEditor]', e); toast('ההורדה לא הצליחה. נסו שוב.'); }));
       E.btnForMe.addEventListener('click', () => ctx.onClose());
@@ -3209,18 +3518,35 @@
         state.surfaces = initialDesign();
         state.current = SURFACES[0].key;
         savedSnap = null;
+        endEdit(false);
         renderSurface();
         afterChange(true);
+        if (ctx.onNew) { ctx.onNew(); toast('דף חדש. Ctrl+Z מחזיר את העיצוב הקודם'); }
+        if (desk) { const t = deskText(); if (t) { selectObj(t); syncPanel(true); E.editTa.focus({ preventScroll: true }); } }
       });
       root.addEventListener('keydown', e => {
         const tag = (e.target && e.target.tagName) || '';
         if ((e.key === 'Delete' || e.key === 'Backspace') && !/INPUT|TEXTAREA/.test(tag) && activeModel()) { e.preventDefault(); deleteActive(); }
       });
       new ResizeObserver(() => fitStage()).observe(E.stageWrap);
+      if (desk) window.addEventListener('resize', fitStage);
+    }
+
+    // On a computer the pieces move to their fixed places beside the product.
+    function layDesk() {
+      root.classList.add('dhe-desk');
+      E.editTa.setAttribute('placeholder', 'כותבים כאן…'); E.editTa.rows = 1;
+      E.panelText.prepend(E.editBox); E.editBox.hidden = false;
+      E.panelText.before(E.panelImg);
+      E.moreFonts.hidden = false; E.btnMoreFonts.hidden = true; E.symPanel.hidden = false;
+      const tip = document.createElement('p'); tip.className = 'dhe-fine'; tip.textContent = 'סמל אחר מחליף את המסומן. לסמל נוסף: Shift ולחיצה.';
+      E.symTabs.after(tip);
+      showSymbols();
     }
 
     async function start() {
       setupCanvas();
+      if (desk) layDesk();
       const draft = loadDraft();
       if (draft) {
         state.surfaces = draft.surfaces;
@@ -3250,12 +3576,13 @@
       renderIssues(validate());
       pushHistory();
       updateStatus();
+      if (desk) { const t = deskText(); if (t) selectObj(t); syncPanel(true); if (t && !t.text.trim()) E.editTa.focus({ preventScroll: true }); }
       // the page fields follow the design from the start (a draft may differ
       // from what is in them), and a design saved earlier keeps its code
       syncToPage();
       if (isSaved()) bridge.setDesignField(designFieldText(savedId), designMeta(savedId));
       // the other fonts load in the background
-      for (const f of FONTS.filter(x => !x.google)) ensureFont(f.id).then(() => { const o = activeModel(); if (o && o.type === 'text') updateFontChips(o); }).catch(() => {});
+      for (const f of FONTS.filter(x => !x.google)) ensureFont(f.id).then(() => { const o = desk ? deskText() : activeModel(); if (o && o.type === 'text') updateFontChips(o); }).catch(() => {});
     }
 
     const api = {
@@ -3574,7 +3901,7 @@
       try {
         if (/"symbol":"[a-z]_/.test(localStorage.getItem('dh-editor-v1:' + bridge.productId) || '')) await ensureIcons();
       } catch (e) { /* the draft is then ignored */ }
-      const editor = createEditor({ SURFACES, bridge, test: !!ctx.test, root, onClose: close, studioName: ctx.studioName });
+      const editor = createEditor({ SURFACES, bridge, test: !!ctx.test, root, onClose: close, studioName: ctx.studioName, convert: ctx.convert, onNew: ctx.onNew });
       session.editor = editor;
       await editor.start();
       window.__dhe = editor.debug;
