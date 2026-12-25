@@ -650,7 +650,7 @@
       <button class="dhe-btn danger" data-el="btnDelete" type="button">מחיקה</button>
       <button class="dhe-btn dhe-nudge-toggle" type="button" aria-expanded="false">הזזה</button>
     </span>
-    ${nudgeRow()}
+    ${nudgeRow()}${studio ? `<span class="dhe-turn"><label title="זווית במעלות, עם כיוון השעון">זווית °<input data-el="ang" inputmode="decimal" autocomplete="off" aria-label="זווית במעלות"></label><button class="dhe-btn" data-el="unstretch" type="button" title="חזרה לפרופורציה המקורית" hidden>בטל מתיחה</button></span>` : ''}
     <span class="dhe-undo">
     <button class="dhe-btn icon" data-el="btnUndo" type="button" aria-label="ביטול" title="ביטול"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l5 5-5 5"/><path d="M20 12H9a5 5 0 0 0 0 10h2"/></svg></button>
     <button class="dhe-btn icon" data-el="btnRedo" type="button" aria-label="חזרה" title="חזרה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7l-5 5 5 5"/><path d="M4 12h11a5 5 0 0 1 0 10h-2"/></svg></button>
@@ -672,7 +672,8 @@
   <section class="dhe-panel dhe-panel-hint" data-el="panelEmpty"><p class="dhe-hint">הקישו על הטקסט שעל המוצר כדי לכתוב ולערוך אותו. גררו בכל מקום על התמונה כדי להזיז, וצבטו בשתי אצבעות כדי לשנות גודל.</p></section>
   <section class="dhe-panel" data-el="panelText" hidden>
     <h2>טקסט</h2>
-    ${studio ? `<div class="dhe-arc" role="group" aria-label="קשת"><div class="dhe-seg"><button type="button" data-arc="">ישר</button><button type="button" data-arc="top" aria-label="קשת למעלה">קשת ⌒</button><button type="button" data-arc="bottom" aria-label="קשת למטה">קשת ⌣</button></div><span data-el="arcSet" hidden><span class="dhe-seg" role="group" aria-label="מיקום הכיתוב ביחס לקוטר"><button type="button" data-fit="out">בחוץ</button><button type="button" data-fit="in">בפנים</button></span><label>קוטר<input data-el="arcD" inputmode="decimal" autocomplete="off" aria-label="קוטר בסנטימטרים">ס"מ</label><label>סיבוב<input data-el="arcDeg" inputmode="decimal" autocomplete="off" aria-label="סיבוב במעלות">°</label></span><small data-el="arcInfo" hidden></small></div>` : ''}
+    ${studio ? `<div class="dhe-arc" role="group" aria-label="קשת"><div class="dhe-seg"><button type="button" data-arc="">ישר</button><button type="button" data-arc="top" aria-label="קשת למעלה">קשת ⌒</button><button type="button" data-arc="bottom" aria-label="קשת למטה">קשת ⌣</button></div><span data-el="arcSet" hidden><span class="dhe-seg" role="group" aria-label="מיקום הכיתוב ביחס לקוטר"><button type="button" data-fit="out">בחוץ</button><button type="button" data-fit="in">בפנים</button></span><label>קוטר<input data-el="arcD" inputmode="decimal" autocomplete="off" aria-label="קוטר בסנטימטרים">ס"מ</label><small data-el="arcInfo" hidden></small></span></div>
+    <div class="dhe-space"><label title="לחיצה כפולה מחזירה לרווח הרגיל">רווח אותיות<input type="range" data-el="spL" min="-8" max="60" step="1" value="0"></label><label data-el="spLineRow" title="לחיצה כפולה מחזירה לרווח הרגיל">רווח שורות<input type="range" data-el="spH" min="70" max="220" step="5" value="115"></label></div>` : ''}
     <div class="dhe-fonts" data-el="fontChips" role="group" aria-label="גופן"></div>
     ${fontScrollBar()}
     <button class="dhe-btn dhe-more-btn" data-el="btnMoreFonts" type="button" aria-expanded="false">עוד גופנים</button>
@@ -683,7 +684,7 @@
   </section>
   <section class="dhe-panel" data-el="panelImg" hidden>
     ${studio ? `<div class="dhe-ai" data-el="aiRow"><button class="dhe-btn primary" data-ai="photo" type="button">תמונה לאיור · AI</button><button class="dhe-btn primary" data-ai="logo" type="button">ניקוי לוגו · AI</button><button class="dhe-btn" data-el="aiBack" type="button" hidden>חזרה למקור</button></div>
-    <div class="dhe-dim"><label>רוחב<input data-el="dimW" inputmode="decimal" autocomplete="off" aria-label="רוחב הקובץ בסנטימטרים"></label><label>גובה<input data-el="dimH" inputmode="decimal" autocomplete="off" aria-label="גובה הקובץ בסנטימטרים">ס"מ</label><label data-el="fillRow" hidden title="בלי מילוי: רק הקווים, בדיוק כמו בקובץ"><input type="checkbox" data-el="vecFill">מילוי</label></div>
+    <div class="dhe-dim"><label>רוחב<input data-el="dimW" inputmode="decimal" autocomplete="off" aria-label="רוחב הקובץ בסנטימטרים"></label><button type="button" class="dhe-lock" data-el="dimLock" aria-pressed="true" title="שמירת הפרופורציה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.700 1.700"/><path d="M14 11a5 5 0 0 0-7.500-.5l-3 3a5 5 0 0 0 7 7l1.700-1.700"/></svg></button><label>גובה<input data-el="dimH" inputmode="decimal" autocomplete="off" aria-label="גובה הקובץ בסנטימטרים">ס"מ</label><label data-el="fillRow" hidden title="בלי מילוי: רק הקווים, בדיוק כמו בקובץ"><input type="checkbox" data-el="vecFill">מילוי</label></div>
     <div class="dhe-ink" data-el="inkRow"><label>דק<input type="range" min="0" max="100" step="2" value="50" data-el="inkDark" aria-label="עובי הקווים">עבה</label><label><input type="checkbox" data-el="inkInv">היפוך</label></div>` : `<h2>הלוגו / התמונה שלכם</h2>
     <p class="dhe-hint">המעצב שלנו יכין את הקובץ לחריטה ויאשר אותו איתכם לפני הביצוע. כאן קובעים את הגודל והמיקום.</p>`}
   </section>
@@ -766,13 +767,20 @@
     const textObjs = s => state.surfaces[s.key].objects.filter(o => o.type === 'text' && o.text.trim())
       .sort((a, b) => a.cy - b.cy || b.cx - a.cx);
 
+    // Studio: o.rot degrees clockwise, o.sx width stretch of a text or a symbol
+    // (a picture keeps its stretch in its own aspect), o.ls letter spacing.
+    const stretchOf = o => (o.arc ? 1 : o.sx || 1);
+    const turned = (x, y, deg) => { const a = (deg || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return { x: x * c - y * s, y: x * s + y * c }; };
+    const rotOf = o => (o.arc ? 0 : o.rot || 0);
     function layoutFor(o) {
-      const key = o.type === 'text' ? `t|${o.text}|${o.font}|${o.sizeMm}|${o.align}|${o.lineSpacing}|${o.arc ? [o.arc.d, o.arc.side, o.arc.fit, o.arc.deg] : ''}` : `s|${o.symbol}|${o.widthMm}`;
+      const key = o.type === 'text' ? `t|${o.text}|${o.font}|${o.sizeMm}|${o.align}|${o.lineSpacing}|${o.ls || 0}|${stretchOf(o)}|${o.arc ? [o.arc.d, o.arc.side, o.arc.fit, o.arc.deg] : ''}` : `s|${o.symbol}|${o.widthMm}|${stretchOf(o)}`;
       let lay = layCache.get(key);
       if (!lay) {
         lay = o.type === 'text'
-          ? EE.layoutText({ text: o.text, fontId: o.font, sizeMm: o.sizeMm, align: o.align, lineSpacing: o.lineSpacing, arc: o.arc })
+          ? EE.layoutText({ text: o.text, fontId: o.font, sizeMm: o.sizeMm, align: o.align, lineSpacing: o.lineSpacing, letterSpacing: o.ls, arc: o.arc })
           : EE.layoutSymbol(SYMBOLS.find(s => s.id === o.symbol), o.widthMm);
+        const sx = stretchOf(o);
+        if (sx !== 1 && lay.polys.length) { const polys = lay.polys.map(p => p.map(q => [q[0] * sx, q[1]])); lay = Object.assign({}, lay, { polys, ink: EE.bbox(polys) }); }
         if (layCache.size > 400) layCache.clear();
         layCache.set(key, lay);
       }
@@ -849,13 +857,15 @@
       return t.ink[color];
     }
 
+    const tallOf = (o, u) => o.aspect / (u.h / u.w);   // height stretch of a picture
     const linePath = (lines, d) => lines.map(([p, shut]) => 'M' + p.map(q => q[0].toFixed(d) + ' ' + q[1].toFixed(d)).join('L') + (shut ? 'Z' : '')).join('');
     function drawVec(g, o, u, color, w, px) {        // g is in mm, centred on the drawing; px = one screen pixel in mm
       const t = traceOf(o, u), key = o.fill ? 'pf' : 'pl';
       if (!u[key]) u[key] = [new Path2D(EE.polysToPathD(t.polys, 6)), new Path2D(linePath(t.lines, 6))];
-      g.save(); g.scale(w, w); g.fillStyle = g.strokeStyle = color; g.setLineDash([]); g.lineJoin = 'round';
-      if (t.polys.length) g.fill(u[key][0], 'evenodd');
-      if (t.lines.length) { g.lineWidth = 1.4 * px / w; g.stroke(u[key][1]); }
+      const put = path => { const p = new Path2D(); p.addPath(path, new DOMMatrix([w, 0, 0, w * tallOf(o, u), 0, 0])); return p; };
+      g.save(); g.fillStyle = g.strokeStyle = color; g.setLineDash([]); g.lineJoin = 'round';
+      if (t.polys.length) g.fill(put(u[key][0]), 'evenodd');
+      if (t.lines.length) { g.lineWidth = 1.4 * px; g.stroke(put(u[key][1])); }
       g.restore();
     }
     function registerVec(id, d, persist) {
@@ -910,6 +920,42 @@
       transparentCorners: false, cornerSize: 16, touchCornerSize: 40, borderScaleFactor: 2,
     };
 
+    // Studio on a computer: corners resize, the bars on the sides stretch one
+    // way only, and the round handle turns (it clicks into place every 15°).
+    let handles = null;
+    function studioHandles(fo, all) {
+      if (!all) { fo.dhPlain = true; return; }      // text on an exact circle: only the corners
+      if (!handles) {
+        const U = fabric.controlsUtils, P = fabric.Object.prototype.controls;
+        const paint = (c, x, y, a, f) => { c.save(); c.translate(x, y); c.rotate(a * Math.PI / 180); c.fillStyle = '#fff'; c.strokeStyle = '#8f6f33'; c.lineWidth = 1.5; f(c); c.restore(); };
+        const bar = (w, h) => function (c, x, y, st, o) { paint(c, x, y, o.angle, () => { c.beginPath(); if (c.roundRect) c.roundRect(-w / 2, -h / 2, w, h, 4); else c.rect(-w / 2, -h / 2, w, h); c.fill(); c.stroke(); }); };
+        const side = (x, y, tall) => new fabric.Control({ x, y, sizeX: tall ? 14 : 24, sizeY: tall ? 24 : 14, actionHandler: tall ? U.scalingX : U.scalingY, cursorStyleHandler: U.scaleCursorStyleHandler, actionName: 'scale', render: tall ? bar(9, 20) : bar(20, 9) });
+        const turn = y => new fabric.Control({ x: 0, y, offsetY: y < 0 ? -30 : 30, sizeX: 28, sizeY: 28, actionHandler: U.rotationWithSnapping, cursorStyle: 'grab', actionName: 'rotate', withConnection: true,
+          render: (c, x, yy) => paint(c, x, yy, 0, () => {
+            c.beginPath(); c.arc(0, 0, 11, 0, Math.PI * 2); c.fill(); c.stroke();
+            c.lineWidth = 1.8; c.beginPath(); c.arc(0, 0, 5.2, -0.3, Math.PI * 1.45); c.stroke();
+            c.fillStyle = '#8f6f33'; c.beginPath(); c.moveTo(1.6, -8.4); c.lineTo(1.6, -2.2); c.lineTo(-3.2, -5.3); c.closePath(); c.save(); c.scale(-1, 1); c.translate(-1.5, 0); c.fill(); c.restore();
+          }) });
+        handles = { tl: P.tl, tr: P.tr, bl: P.bl, br: P.br, ml: side(-0.5, 0, true), mr: side(0.5, 0, true), mt: side(0, -0.5, false), mb: side(0, 0.5, false), turnT: turn(-0.5), turnB: turn(0.5) };
+      }
+      fo.controls = handles;
+      fo.lockRotation = false; fo.snapAngle = 15; fo.snapThreshold = 3;
+      fo.dhAll = true;
+    }
+    // which handles have room: the round one goes to the side that is on the page
+    function showHandles(fo) {
+      if (!fo.dhAll) return;
+      const w = fo.width * fo.scaleX * k + 2 * fo.padding, h = fo.height * fo.scaleY * k + 2 * fo.padding, v = canvas.viewportTransform;
+      const at = s => { const p = turned(0, s * (h / 2 + 44), fo.angle), x = fo.left * v[0] + v[4] + p.x, y = fo.top * v[3] + v[5] + p.y; return Math.min(x, y, canvas.width / canvas.getRetinaScaling() - x, canvas.height / canvas.getRetinaScaling() - y); };
+      const top = at(-1) >= 0 || at(-1) >= at(1);
+      fo.setControlsVisibility({ tl: true, tr: true, bl: true, br: true, ml: h >= 40, mr: h >= 40, mt: w >= 50, mb: w >= 50, turnT: top, turnB: !top });
+    }
+    // half of the room an object takes, turned as it is
+    function extent(fo, sx, sy) {
+      const a = (fo.angle || 0) * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), w = fo.width * (sx == null ? fo.scaleX : sx) / 2, h = fo.height * (sy == null ? fo.scaleY : sy) / 2;
+      return { w: c * w + s * h, h: s * w + c * h };
+    }
+
     function buildFabric(o) {
       const s = surf();
       let fo;
@@ -928,8 +974,9 @@
           ctx.strokeRect(-w / 2, -h / 2, w, h); ctx.setLineDash([]);
         };
         fo.dhIc = { x: 0, y: 0 };
+        fo.angle = rotOf(o);
         fo.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false, mtr: false });
-        if (COARSE) { fo.hasControls = false; fo.borderScaleFactor = 2.5; }
+        if (COARSE) { fo.hasControls = false; fo.borderScaleFactor = 2.5; } else if (studio) studioHandles(fo, true);
         fo.dhId = o.id;
         return fo;
       }
@@ -939,7 +986,8 @@
           fill: s.engrave.color, opacity: s.engrave.opacity, fillRule: 'evenodd',
           left: o.cx + lay.ink.cx, top: o.cy + lay.ink.cy,
         }));
-        fo.dhIc = { x: lay.ink.cx, y: lay.ink.cy };
+        fo.dhIc = turned(lay.ink.cx, lay.ink.cy, rotOf(o));
+        fo.set({ angle: rotOf(o), left: o.cx + fo.dhIc.x, top: o.cy + fo.dhIc.y });
       } else {
         // an empty text box: a big, tappable hint frame ("tap here to add
         // text"). The hint itself is drawn in after:render.
@@ -951,8 +999,7 @@
         fo.dhEmpty = true;
       }
       fo.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false, mtr: false });
-      if (COARSE) { fo.hasControls = false; fo.borderScaleFactor = 2.5; }
-      if (studio && o.type === 'text' && o.arc) fo.lockUniScaling = true;
+      if (COARSE) { fo.hasControls = false; fo.borderScaleFactor = 2.5; } else if (studio && !fo.dhEmpty) studioHandles(fo, !o.arc);
       fo.dhId = o.id;
       return fo;
     }
@@ -974,14 +1021,15 @@
     function clampFo(fo) {
       if (arcOf(fo)) { fo.setCoords(); return; }
       const z = zoneAt(fo.left, fo.top);
-      const hw = fo.width * fo.scaleX / 2, hh = fo.height * fo.scaleY / 2;
+      const { w: hw, h: hh } = extent(fo);
       fo.left = hw * 2 >= z.w ? z.x + z.w / 2 : Math.min(Math.max(fo.left, z.x + hw), z.x + z.w - hw);
       fo.top = hh * 2 >= z.h ? z.y + z.h / 2 : Math.min(Math.max(fo.top, z.y + hh), z.y + z.h - hh);
       fo.setCoords();
     }
     function applyHitPadding(fo) {
       const wPx = fo.width * fo.scaleX * k, hPx = fo.height * fo.scaleY * k;
-      fo.padding = Math.max(COARSE ? 6 : 2, (MIN_TOUCH - Math.min(wPx, hPx)) / 2);
+      fo.padding = Math.max(COARSE ? 6 : 2, ((fo.dhAll ? 46 : MIN_TOUCH) - Math.min(wPx, hPx)) / 2);
+      showHandles(fo);
       fo.setCoords();
     }
     function snapClamp(fo) {
@@ -992,9 +1040,17 @@
       guides.h = Math.abs(fo.top - ic.y - (z.y + z.h / 2)) < snap; if (guides.h) fo.top = z.y + z.h / 2 + ic.y;
       clampFo(fo);
     }
+    // one side only: as far as the area allows, and not to a sliver
+    function limitSide(fo, axis) {
+      const z = zoneAt(fo.left, fo.top), X = Math.min(fo.left - z.x, z.x + z.w - fo.left), Y = Math.min(fo.top - z.y, z.y + z.h - fo.top);
+      const one = extent(fo, axis === 'x' ? 1 : 0, axis === 'x' ? 0 : 1), rest = extent(fo, axis === 'x' ? 0 : 1, axis === 'x' ? 1 : 0);
+      const max = Math.max(1, Math.min(one.w > 1e-6 ? (X - rest.w) / one.w : 1e9, one.h > 1e-6 ? (Y - rest.h) / one.h : 1e9)), len = axis === 'x' ? fo.width : fo.height;
+      const sc = Math.min(max, Math.max(Math.min(1, 1.5 / len), 0.1, axis === 'x' ? fo.scaleX : fo.scaleY));
+      fo.scaleX = axis === 'x' ? sc : 1; fo.scaleY = axis === 'x' ? 1 : sc;
+    }
     function limitScale(fo, sc) {
-      const z = zoneAt(fo.left, fo.top), o = findObj(fo.dhId);
-      const sMax = Math.min(2 * Math.min(fo.left - z.x, z.x + z.w - fo.left) / fo.width, 2 * Math.min(fo.top - z.y, z.y + z.h - fo.top) / fo.height);
+      const z = zoneAt(fo.left, fo.top), o = findObj(fo.dhId), full = extent(fo, 1, 1);
+      const sMax = Math.min(Math.min(fo.left - z.x, z.x + z.w - fo.left) / full.w, Math.min(fo.top - z.y, z.y + z.h - fo.top) / full.h);
       let sMin = 0.05;
       if (o && o.type === 'text') sMin = 2 / o.sizeMm;
       if (o && o.type === 'symbol') sMin = 3 / o.widthMm;
@@ -1004,19 +1060,25 @@
     function commitScale(fo) {
       const o = findObj(fo.dhId);
       if (!o) return;
-      const sc = fo.scaleX || 1;
-      if (Math.abs(sc - 1) > 1e-6) {
-        if (o.type === 'text') { o.sizeMm = round2(o.sizeMm * sc); o.prefSizeMm = o.sizeMm; } else o.widthMm = round2(o.widthMm * sc);
+      const sc = fo.scaleX || 1, sy = fo.scaleY || 1, even = Math.abs(sc - sy) < 1e-6;
+      if (!even || Math.abs(sc - 1) > 1e-6) {
+        if (o.type === 'image') { o.widthMm = round2(o.widthMm * sc); if (!even) o.aspect *= sy / sc; } else {
+          if (Math.abs(sy - 1) > 1e-6) { if (o.type === 'text') { o.sizeMm = round2(o.sizeMm * sy); o.prefSizeMm = o.sizeMm; } else o.widthMm = round2(o.widthMm * sy); }
+          if (!even) o.sx = (o.sx || 1) * sc / sy;
+        }
+        delete o.prefW;
       }
       if (!arcOf(fo)) {
-        o.cx = fo.left - fo.dhIc.x * sc;
-        o.cy = fo.top - fo.dhIc.y * sc;
+        if (fo.dhAll) setAngle(o, fo.angle);
+        putCentre(o, fo.left, fo.top);
       }
       placeObject(o, { select: true });
       guides.v = guides.h = false;
       syncPanel(false);
       afterChange(true);
     }
+    function setAngle(o, deg) { deg = Math.round((((deg % 360) + 540) % 360 - 180) * 10) / 10; if (deg === -180) deg = 180; if (deg) o.rot = deg; else delete o.rot; }
+    function putCentre(o, x, y) { const ic = buildFabric(o).dhIc; o.cx = x - ic.x; o.cy = y - ic.y; }   // the middle of what is seen stays put
     function commitMove(fo) {
       const o = findObj(fo.dhId);
       if (!o) return;
@@ -1029,7 +1091,7 @@
     function nearestObject(p, maxMm) {
       let best = null, bestD = Infinity;
       for (const fo of foMap.values()) {
-        const hw = fo.width * fo.scaleX / 2, hh = fo.height * fo.scaleY / 2;
+        const { w: hw, h: hh } = extent(fo);
         const d = Math.hypot(Math.max(Math.abs(p.x - fo.left) - hw, 0), Math.max(Math.abs(p.y - fo.top) - hh, 0));
         if (d < bestD) { bestD = d; best = fo; }
       }
@@ -1042,9 +1104,12 @@
       const key = o.type === 'text' ? 'sizeMm' : 'widthMm';
       const before = o[key];
       if (o.type === 'text' && o.prefSizeMm && o.sizeMm < o.prefSizeMm) o.sizeMm = o.prefSizeMm;
+      if (o.type !== 'text' && o.prefW) { o.widthMm = o.prefW; delete o.prefW; }   // it had to shrink while turned
       let fo = buildFabric(o);
-      if (!fo.dhEmpty && !o.arc && (fo.width > A.w + 0.02 || fo.height > A.h + 0.02)) {
-        o[key] = round2(o[key] * Math.min(A.w / fo.width, A.h / fo.height) * 0.97);
+      const ex = extent(fo), full = o[key];
+      if (!fo.dhEmpty && !o.arc && (ex.w * 2 > A.w + 0.02 || ex.h * 2 > A.h + 0.02)) {
+        o[key] = round2(o[key] * Math.min(A.w / ex.w, A.h / ex.h) / 2 * 0.97);
+        if (studio && o.type !== 'text') o.prefW = full;
         fo = buildFabric(o);
       }
       const shrunk = o[key] < before - 0.005;
@@ -1194,15 +1259,18 @@
       canvas.on('object:moving', e => { snapClamp(e.target); updateReadout(); });
       canvas.on('object:scaling', e => {
         const fo = e.target;
+        const side = e.transform && { ml: 'x', mr: 'x', mt: 'y', mb: 'y' }[e.transform.corner];
+        if (side) { limitSide(fo, side); return; }
         fo.scaleX = fo.scaleY = limitScale(fo, fo.scaleX);
         updateReadout(fo.scaleX);
       });
+      canvas.on('object:rotating', e => { if (E.ang) E.ang.value = String(Math.round((((e.target.angle % 360) + 540) % 360 - 180) * 10) / 10); });
       canvas.on('object:modified', e => {
         const fo = e.target;
         if (foMap.get(fo.dhId) !== fo) return;
-        if (Math.abs((fo.scaleX || 1) - 1) > 1e-6) { commitScale(fo); return; }
         const o = findObj(fo.dhId);
         if (!o) return;
+        if (Math.abs((fo.scaleX || 1) - 1) > 1e-6 || Math.abs((fo.scaleY || 1) - 1) > 1e-6 || (fo.dhAll && Math.abs(fo.angle - rotOf(o)) > 1e-6)) { commitScale(fo); return; }
         o.cx = fo.left - fo.dhIc.x;
         o.cy = fo.top - fo.dhIc.y;
         applyHitPadding(fo);
@@ -1326,7 +1394,7 @@
         for (const id of badIds) {
           const fo = foMap.get(id);
           if (!fo) continue;
-          const w = fo.width * fo.scaleX, h = fo.height * fo.scaleY;
+          const w = extent(fo).w * 2, h = extent(fo).h * 2;
           c.strokeStyle = '#d93025'; c.lineWidth = 2 * px; c.setLineDash([4 * px, 3 * px]);
           c.strokeRect(fo.left - w / 2 - 3 * px, fo.top - h / 2 - 3 * px, w + 6 * px, h + 6 * px);
         }
@@ -1410,13 +1478,43 @@
       const o = arcText(), a = o && o.type === 'text' && o.arc;
       for (const b of all('[data-arc]')) b.setAttribute('aria-pressed', String((a ? a.side : '') === b.dataset.arc));
       E.arcSet.hidden = E.arcInfo.hidden = !a;
+      paintShape(o);
       if (!a) return;
       for (const b of all('[data-fit]')) b.setAttribute('aria-pressed', String((b.dataset.fit === 'in') === arcIn(a)));
       if (document.activeElement !== E.arcD) E.arcD.value = cm2(a.d);
-      if (document.activeElement !== E.arcDeg) E.arcDeg.value = String(a.deg || 0);
       let lo = Infinity, hi = 0;
       for (const p of layoutFor(o).polys) for (const [x, y] of p) { const q = Math.hypot(x, y); if (q < lo) lo = q; if (q > hi) hi = q; }
-      E.arcInfo.textContent = (arcIn(a) ? 'כל הכיתוב בתוך הקוטר ונוגע בו.' : a.side === 'bottom' ? 'הכיתוב מחוץ לקוטר ונוגע בו.' : 'הכיתוב מחוץ לקוטר, לפי בסיס האותיות.') + (hi ? ` הטקסט בין ${cm2(lo * 2)} ל-${cm2(hi * 2)} ס"מ.` : '');
+      E.arcInfo.title = (arcIn(a) ? 'כל הכיתוב בתוך הקוטר ונוגע בו.' : a.side === 'bottom' ? 'הכיתוב מחוץ לקוטר ונוגע בו.' : 'הכיתוב מחוץ לקוטר, לפי בסיס האותיות.') + ' המספרים: הקוטר הפנימי והחיצוני של הכיתוב בפועל.';
+      E.arcInfo.textContent = hi ? `בפועל ${cm2(lo * 2)}–${cm2(hi * 2)}` : '';
+    }
+    // angle, stretch and spacing of what is selected
+    const plainAspect = o => { const u = UPLOADS.get(o.upl); return u ? u.h / u.w : o.aspect; };
+    const stretched = o => (o.type === 'image' ? Math.abs(o.aspect / plainAspect(o) - 1) > 0.002 : Math.abs(stretchOf(o) - 1) > 0.002);
+    function paintShape(t) {
+      const o = activeModel();
+      if (o && document.activeElement !== E.ang) E.ang.value = String(o.arc ? o.arc.deg || 0 : o.rot || 0);
+      E.unstretch.hidden = !o || !stretched(o);
+      const text = t && t.type === 'text' ? t : null;
+      E.spL.value = text ? Math.round((text.ls || 0) * 100) : 0;
+      E.spH.value = text ? Math.round((text.lineSpacing || 1.15) * 100) : 115;
+      E.spLineRow.hidden = !text || !text.text.includes('\n');
+    }
+    function turnTo(deg) {
+      const o = activeModel(), fo = o && foMap.get(o.id);
+      if (!fo) return;
+      if (o.arc) { if ((o.arc.deg || 0) !== deg) setArc({ deg }); return; }
+      const x = fo.left, y = fo.top;
+      setAngle(o, deg); putCentre(o, x, y);
+      if (placeObject(o, { select: true }).shrunk) toast('הוקטן כדי להיכנס לאזור בזווית הזאת');
+      syncPanel(false); afterChange(true);
+    }
+    function setSpace(change, done) {
+      const o = arcText();
+      if (!o || o.type !== 'text') return;
+      const fo = foMap.get(o.id), x = fo && fo.left, y = fo && fo.top;
+      Object.assign(o, change);
+      if (o.text.trim()) { if (fo && !o.arc) putCentre(o, x, y); placeObject(o, { select: true }); }
+      if (done) { syncPanel(false); afterChange(true); }
     }
     function setArc(change) {
       const o = arcText();
@@ -1425,8 +1523,9 @@
       if (change.side === '') { if (!o.arc) return; delete o.arc; o.cx = A.w / 2; o.cy = A.h / 2; } else {
         const first = !o.arc;
         o.arc = Object.assign({ d: round2(Math.min(A.w, A.h) * 0.8), side: 'top', deg: 0 }, o.arc, change);
+        delete o.rot; delete o.sx;
         if (first) {                      // the circle's centre on the centre of the area
-          o.cx = A.w / 2; o.cy = A.h / 2;
+          o.cx = A.w / 2; o.cy = A.h / 2; o.prefSizeMm = o.sizeMm;
           const lay = layoutFor(o), room = Math.min(A.w, A.h) / 2 - (arcIn(o.arc) ? 0 : lay.letterHeightMm * 1.35);
           if (o.text.trim() && room > 5 && o.arc.d / 2 > room) o.arc.d = round2(room * 2);
         }
@@ -1957,6 +2056,7 @@
       const next = round2(o[key] * f);
       if (next < (o.type === 'text' ? 2 : 3)) { toast('זה הגודל הקטן ביותר'); return false; }
       const prev = o[key];
+      delete o.prefW;
       o[key] = next;
       if (o.type === 'text') o.prefSizeMm = next;
       const { shrunk } = placeObject(o, { select: true });
@@ -2336,10 +2436,11 @@
       const objs = state.surfaces[s.key].objects.filter(o => o.type !== 'text' || o.text.trim());
       const all = [], lines = [];
       for (const o of objs) {
-        if (o.type !== 'image') { all.push(...EE.translate(layoutFor(o).polys, o.cx, o.cy)); continue; }
+        const put = (x, y) => { const p = turned(x, y, rotOf(o)); return [p.x + o.cx, p.y + o.cy]; };
+        if (o.type !== 'image') { for (const p of layoutFor(o).polys) all.push(p.map(q => put(q[0], q[1]))); continue; }
         const u = studio && UPLOADS.get(o.upl);
         if (!u) continue;
-        const t = traceOf(o, u), mm = p => p.map(q => [q[0] * o.widthMm + o.cx, q[1] * o.widthMm + o.cy]);
+        const t = traceOf(o, u), tall = tallOf(o, u), mm = p => p.map(q => put(q[0] * o.widthMm, q[1] * o.widthMm * tall));
         for (const p of t.polys) all.push(mm(p));
         for (const l of t.lines || []) lines.push([mm(l[0]), l[1]]);
       }
@@ -2430,7 +2531,7 @@
       for (const o of cur().objects) {
         o.cx = n.areaMm.w / 2 + (o.cx - old.w / 2) * f;
         o.cy = n.areaMm.h / 2 + (o.cy - old.h / 2) * f;
-        if (o.type === 'text') { o.sizeMm = round2(o.sizeMm * f); o.prefSizeMm = round2((o.prefSizeMm || o.sizeMm) * f); } else o.widthMm = round2(o.widthMm * f);
+        if (o.type === 'text') { o.sizeMm = round2(o.sizeMm * f); o.prefSizeMm = round2((o.prefSizeMm || o.sizeMm) * f); } else if (f !== 1) { o.widthMm = round2(o.widthMm * f); delete o.prefW; }
         if (o.arc) o.arc = Object.assign({}, o.arc, { d: round2(o.arc.d * f) });
         if (o.type === 'text' && !o.text.trim()) o.sizeMm = o.prefSizeMm = n.defaultTextMm;
       }
@@ -2671,7 +2772,7 @@
         E.imgFile.setAttribute('accept', 'image/*,.dxf');
         E.vecFill.addEventListener('change', () => { const o = activeModel(); if (!o || o.type !== 'image') return; o.fill = E.vecFill.checked; placeObject(o, { select: true }); afterChange(true); });
         for (const [el, tall] of [[E.dimW, false], [E.dimH, true]]) {
-          const go = () => { const v = parseFloat(el.value.replace(',', '.')) * 10, o = activeModel(); if (!(v >= 0.5) || !o || o.type !== 'image') return; const w = tall ? v / o.aspect : v; if (Math.abs(w - o.widthMm) < 0.004) return; o.widthMm = w; if (placeObject(o, { select: true }).shrunk) toast('זה הגודל הגדול ביותר שנכנס לאזור'); paintImagePanel(); afterChange(true); };
+          const go = () => { const v = parseFloat(el.value.replace(',', '.')) * 10, o = activeModel(); if (!(v >= 0.5) || !o || o.type !== 'image') return; const free = E.dimLock.getAttribute('aria-pressed') !== 'true', was = o.widthMm, h = was * o.aspect; if (Math.abs(v - (tall ? h : was)) < 0.05) return; delete o.prefW; if (!free) o.widthMm = tall ? v / o.aspect : v; else if (tall) o.aspect = v / was; else { o.widthMm = v; o.aspect = h / v; } if (placeObject(o, { select: true }).shrunk) toast('זה הגודל הגדול ביותר שנכנס לאזור'); syncPanel(false); afterChange(true); };
           el.addEventListener('change', () => { go(); }); el.addEventListener('blur', paintImagePanel); el.addEventListener('focus', () => el.select());
           el.addEventListener('keydown', e => { if (e.key === 'Enter') el.blur(); });
         }
@@ -2684,7 +2785,22 @@
           el.addEventListener('input', go); el.addEventListener('blur', paintArc); el.addEventListener('focus', () => el.select());
           el.addEventListener('keydown', e => { if (e.key === 'Enter') el.blur(); });
         };
-        num(E.arcD, 0.5, 300, 'd', 10); num(E.arcDeg, -360, 360, 'deg', 1);
+        num(E.arcD, 0.5, 300, 'd', 10);
+        const angle = () => { const v = parseFloat(E.ang.value.replace(',', '.')); if (v >= -360 && v <= 360) turnTo(Math.round(v * 100) / 100); };
+        E.ang.addEventListener('change', angle); E.ang.addEventListener('focus', () => E.ang.select()); E.ang.addEventListener('blur', () => paintShape(arcText()));
+        E.ang.addEventListener('keydown', e => { if (e.key === 'Enter') E.ang.blur(); });
+        E.unstretch.addEventListener('click', () => {
+          const o = activeModel(), fo = o && foMap.get(o.id); if (!fo) return;
+          const x = fo.left, y = fo.top;
+          if (o.type === 'image') { const h = o.widthMm * o.aspect; o.aspect = plainAspect(o); o.widthMm = round2(Math.min(o.widthMm, h / o.aspect)); } else delete o.sx;
+          delete o.prefW; putCentre(o, x, y); placeObject(o, { select: true }); syncPanel(false); afterChange(true);
+        });
+        for (const [el, get, reset] of [[E.spL, v => ({ ls: v / 100 }), 0], [E.spH, v => ({ lineSpacing: v / 100 }), 115]]) {
+          el.addEventListener('input', () => setSpace(get(+el.value), false));
+          el.addEventListener('change', () => setSpace(get(+el.value), true));
+          el.addEventListener('dblclick', () => { el.value = reset; setSpace(get(reset), true); });
+        }
+        E.dimLock.addEventListener('click', () => E.dimLock.setAttribute('aria-pressed', String(E.dimLock.getAttribute('aria-pressed') !== 'true')));
         E.aiBack.addEventListener('click', () => {
           const o = activeModel(), u = o && UPLOADS.get(o.src); if (!u) return;
           const w = o.widthMm, h = w * o.aspect;

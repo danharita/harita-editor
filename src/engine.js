@@ -263,7 +263,9 @@
   /**
    * Lays out a text box. Returns outlines centred on (0,0) — the layout
    * centre, which stays put while the customer types.
-   * opts: { text, fontId, sizeMm, align: 'right'|'center'|'left', lineSpacing }
+   * opts: { text, fontId, sizeMm, align: 'right'|'center'|'left', lineSpacing,
+   *   letterSpacing: extra gap after each letter, as a part of the letter size
+   *   (not in Arabic, whose letters are joined) }
    */
   function layoutText(opts) {
     const font = getFont(opts.fontId);
@@ -275,11 +277,12 @@
     const text = stripForbidden(raw);
     const lines = text.split('\n');
     const lh = size * ls;
+    const gap = size * (opts.letterSpacing || 0);
     const asc = font.ascender / font.unitsPerEm * size;
     const desc = font.descender / font.unitsPerEm * size; // negative
 
     const laid = lines.map(line => {
-      let x = 0;
+      let x = 0, gaps = 0;
       const parts = [];
       if (line.length) {
         for (const r of visualRuns(line)) {
@@ -298,16 +301,17 @@
             const k = size / font.unitsPerEm, gl = [...r.text].map(c => font.charToGlyph(c));
             gl.forEach((g, i) => {
               parts.push({ path: g.getPath(x, 0, size), m: x + g.advanceWidth * k / 2 });
-              x += (g.advanceWidth + (gl[i + 1] ? font.getKerningValue(gl[i + 1], g) : 0)) * k;
+              x += (g.advanceWidth + (gl[i + 1] ? font.getKerningValue(gl[i + 1], g) : 0)) * k + gap; gaps++;
             });
             continue;
           }
-          if (opts.arc) {
-            const each = q => { const a = []; font.forEachGlyph(r.text, x, 0, size, q, (g, gx, gy, gs) => a.push({ path: g.getPath(gx, gy, gs), m: gx + (g.advanceWidth || 0) / font.unitsPerEm * gs / 2 })); return a; };
+          if (opts.arc || gap) {
+            let n = 0;
+            const each = q => { const a = []; n = 0; font.forEachGlyph(r.text, x, 0, size, q, (g, gx, gy, gs) => { const at = gx + n * gap; a.push({ path: g.getPath(at, gy, gs), m: at + (g.advanceWidth || 0) / font.unitsPerEm * gs / 2 }); if (g.advanceWidth) n++; }); return a; };
             let q = { kerning: !r.rtl, features: { liga: !r.rtl, rlig: !r.rtl } }, a;
             try { a = each(q); } catch (e) { q = { kerning: false, features: { liga: false, rlig: false } }; a = each(q); }
             parts.push(...a);
-            x += font.getAdvanceWidth(r.text, size, q);
+            x += font.getAdvanceWidth(r.text, size, q) + n * gap; gaps += n;
             continue;
           }
           let o = { kerning: !r.rtl, features: { liga: !r.rtl, rlig: !r.rtl } }, path;
@@ -321,7 +325,7 @@
           x += font.getAdvanceWidth(r.text, size, o);
         }
       }
-      return { parts, width: x };
+      return { parts, width: gaps ? x - gap : x };
     });
 
     const maxW = laid.reduce((m, l) => Math.max(m, l.width), 0);

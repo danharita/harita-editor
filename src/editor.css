@@ -229,6 +229,20 @@
 .dhe .dhe-arc label { display: inline-flex; gap: 5px; align-items: center; margin: 0; font-size: 13.5px; font-weight: 400; color: var(--muted); }
 .dhe .dhe-arc input { width: 54px; min-height: 34px; border: 1px solid var(--line); border-radius: 8px; padding: 0 4px; text-align: center; font-size: 15px; background: var(--surface); }
 .dhe .dhe-arc small { flex-basis: 100%; font-size: 12.5px; color: var(--muted); }
+/* studio: spacing, angle, proportion lock */
+.dhe .dhe-space { display: flex; gap: 12px; }
+.dhe .dhe-space label { flex: 1 1 0; min-width: 0; display: flex; gap: 6px; align-items: center; margin: 0; font-size: 13px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.dhe .dhe-space label[hidden] { display: none; }
+.dhe .dhe-space input { flex: 1 1 0; width: 0; min-width: 40px; margin: 0; accent-color: var(--accent); }
+.dhe .dhe-turn { display: inline-flex; gap: 6px; align-items: center; }
+.dhe:not(.dhe-has-sel) .dhe-turn { display: none; }
+.dhe .dhe-turn label { display: inline-flex; gap: 4px; align-items: center; margin: 0; font-size: 13.5px; font-weight: 400; color: var(--muted); }
+.dhe .dhe-turn input { width: 48px; min-height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 0 2px; text-align: center; font-size: 15px; background: var(--surface); direction: ltr; }
+.dhe .dhe-turn .dhe-btn { padding: 0 8px; font-size: 13px; white-space: nowrap; }
+.dhe .dhe-turn .dhe-btn[hidden] { display: none; }
+.dhe .dhe-lock { width: 30px; height: 30px; margin-inline: -8px; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--muted); cursor: pointer; opacity: .55; }
+.dhe .dhe-lock[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); opacity: 1; }
+.dhe .dhe-lock svg { display: block; width: 100%; height: 100%; }
 /* studio: exact size of a picture or a DXF drawing */
 .dhe .dhe-dim { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
 .dhe .dhe-dim label { display: inline-flex; gap: 5px; align-items: center; margin: 0; font-size: 13.5px; font-weight: 400; color: var(--muted); }
@@ -263,7 +277,11 @@
 .dhe.dhe-desk .dhe-readout { display: none; }
 .dhe.dhe-desk .dhe-quick { flex: 0 0 auto; width: auto; margin: 0; }
 .dhe.dhe-desk .dhe-quick[hidden] { display: none; }
-.dhe.dhe-desk .dhe-size { width: 158px; min-height: 0; }
+.dhe.dhe-desk .dhe-size { width: 136px; min-height: 0; }
+.dhe.dhe-desk .dhe-size button { width: 38px; font-size: 24px; }
+.dhe.dhe-desk .dhe-size-label { min-width: 0; flex: 1; padding: 0 4px; font-size: 15px; }
+.dhe.dhe-desk .dhe-nudge button:not(.wide) { width: 30px; }
+.dhe.dhe-desk [data-el="btnEditTxt"] { display: none; }
 .dhe.dhe-desk .dhe-size button { min-height: 36px; }
 .dhe.dhe-desk .dhe-act-row { flex: 1 1 auto; flex-wrap: nowrap; }
 .dhe.dhe-desk .dhe-settings { border: 0; background: none; padding: 0; margin-top: 4px; }
@@ -288,10 +306,17 @@
 .dhe.dhe-desk .dhe-toolbar { flex-wrap: nowrap; }
 .dhe.dhe-desk .dhe-toolbar .dhe-btn { flex: 1 1 auto; padding: 0 6px; font-size: 14.5px; white-space: nowrap; }
 .dhe.dhe-desk .dhe-arc { gap: 6px 8px; }
-.dhe.dhe-desk .dhe-arc > span { flex-wrap: nowrap; gap: 7px; }
+.dhe.dhe-desk .dhe-arc > span { flex-wrap: nowrap; align-items: center; gap: 7px; }
+.dhe.dhe-desk .dhe-arc small { flex-basis: auto; white-space: nowrap; }
 .dhe.dhe-desk .dhe-arc > span[hidden] { display: none; }
 .dhe.dhe-desk .dhe-arc input { width: 46px; padding: 0 2px; }
 .dhe.dhe-desk .dhe-arc label { font-size: 13px; gap: 4px; }
+.dhe.dhe-desk .dhe-stage-wrap { min-width: 0; }
+.dhe .dhe-turn label { white-space: nowrap; }
+/* a narrower screen: the arrow keys and dragging do the moving */
+@media (max-width: 1340px) { .dhe.dhe-desk .dhe-nudge button:not(.wide) { display: none; } }
+/* on a phone: angle and spacing open together with the move buttons */
+@media (max-width: 600px) { .dhe.dhe-studio:not(.dhe-nudge-on) .dhe-turn, .dhe.dhe-studio:not(.dhe-nudge-on) .dhe-space { display: none; } }
 /* tall computer screens, customers' page: the pickers open below the usual tools instead of in their place */
 @media (min-width: 901px) and (min-height: 860px) {
   .dhe.dhe-more-open .dhe-fonts { display: grid; }
