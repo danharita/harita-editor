@@ -60,6 +60,7 @@
     ['g_black_ops_one', 'Black Ops One', 'en', 'print', 'black-ops-one@0.4.1/400Regular/BlackOpsOne_400Regular.ttf'],
     ['g_bangers', 'Bangers', 'en', 'print', 'bangers@0.4.1/400Regular/Bangers_400Regular.ttf'],
     ['g_ribeye', 'Ribeye', 'en', 'serif', 'ribeye@0.4.1/400Regular/Ribeye_400Regular.ttf'],   // the closest free one to Algerian
+    ['h_saloon', 'Harita Saloon', 'en', 'serif', SITE_BASE + 'HaritaSaloon-Regular.ttf', 8],   // our own: Ribeye with an engraving shadow (custom-fonts/tools/shade.py)
     ['g_rye', 'Rye', 'en', 'serif', 'rye@0.4.1/400Regular/Rye_400Regular.ttf', 6],
     ['g_manufacturing_consent', 'Manufacturing Consent', 'en', 'serif', 'manufacturing-consent@0.4.0/400Regular/ManufacturingConsent_400Regular.ttf', 7],   // Old English
     ['g_pirata_one', 'Pirata One', 'en', 'serif', 'pirata-one@0.4.1/400Regular/PirataOne_400Regular.ttf'],
@@ -126,7 +127,7 @@
     'ru-script': 'English 1', 'ru-serif': 'English 1', 'ru-print': 'English 1', 'ar-serif': 'דפוס קלאסי', 'ar-hand': 'דפוס קלאסי', 'ar-print': 'דפוס קלאסי' };
   const FONTS = SITE.map(f => Object.assign({ url: SITE_BASE + f.file.split('/').map(encodeURIComponent).join('/') + '?v=2' }, f))
     .concat(GOOGLE.concat(DROPPED).map(([id, label, lang, kind, file, minMm]) => ({
-      id, label, en: lang === 'en', kind, google: true, minMm: minMm || 0, near: NEAR[lang + '-' + kind], url: GOOGLE_BASE + file,
+      id, label, en: lang === 'en', kind, google: true, minMm: minMm || 0, near: NEAR[lang + '-' + kind], url: /^https:/.test(file) ? file : GOOGLE_BASE + file,
       lang, ru: RUSSIAN.indexOf(id) + 1, ar: ARABIC.indexOf(id) + 1,   // 0 = not for that language, else its place
       dropped: DROPPED.some(d => d[0] === id),
     })));
