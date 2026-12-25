@@ -13,11 +13,13 @@
   'use strict';
   var BASE = 'https://danharita.github.io/harita-editor/';
   var API_BASE = 'https://dan-harita-api.onrender.com';  // שרת הקונפיג/עיצובים
-  var VER = '202612251904';           // גרסת הטוען (לבדיקה בקונסול: DHEditorLoader)
+  var VER = '202612251938';           // גרסת הטוען (לבדיקה בקונסול: DHEditorLoader)
   var LIVE = false;              // true = מוצג לכל הלקוחות (בכל המוצרים)
   // מוצרים שהעורך חי עליהם לכל הלקוחות בלי #dhtest (לפי PicID). שאר המוצרים
   // נשארים בפיילוט ומופיעים רק עם #dhtest. להוסיף מוצר = להוסיף את המזהה כאן.
   var LIVE_PRODUCTS = ['2851248', '3008779'];
+  // צירוף תמונה/לוגו בדף המוצר במקום בדף התשלום. false = רק במצב בדיקה (#dhtest)
+  var FILE_LIVE = false;
   var PREFIX = 'engrave-bg-';
   var TEST_KEY = 'dh-editor-test';
   var DESIGN_FIELD = 'קישור לעיצוב';
@@ -81,7 +83,20 @@
     '.dh-start-text strong{font-size:16px;color:#1d1a16}' +
     '.dh-start-btn{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:#8f6f33;color:#fff;font:inherit;' +
     'font-size:16px;font-weight:700;cursor:pointer;line-height:1.2;text-transform:none}' +
-    '.dh-start-btn:disabled{opacity:.6;cursor:default}';
+    '.dh-start-btn:disabled{opacity:.6;cursor:default}' +
+    '.dh-file-row>*:not(.dh-file){display:none!important}' +
+    '.dh-file{direction:rtl;text-align:right;display:grid;gap:8px;margin:10px 0;font-size:16px;line-height:1.35;color:#1d1a16}' +
+    '.dh-file [hidden]{display:none!important}' +
+    '.dh-file-add{width:100%;min-height:52px;padding:8px 14px;border:1.5px dashed #a88a4e;border-radius:10px;background:#fffdf7;color:#1d1a16;font:inherit;font-weight:700;cursor:pointer;text-transform:none}' +
+    '.dh-file-add:hover{background:#faf3e6}' +
+    '.dh-file-box{display:grid;grid-template-columns:64px minmax(0,1fr);gap:6px 12px;align-items:center;padding:10px;border:1px solid #c8a96e;border-radius:10px;background:#fffdf7}' +
+    '.dh-file-pic{width:64px;height:64px;border-radius:8px;border:1px solid #e3d9c4;background:#fff center/contain no-repeat;display:grid;place-items:center;font-weight:700;font-size:15px;color:#8f6f33}' +
+    '.dh-file-t{min-width:0;overflow-wrap:anywhere}.dh-file-t b{display:block}.dh-file-t span{font-size:14px;color:#5d5548}' +
+    '.dh-file-bar{height:6px;border-radius:9px;background:#eee4d0;overflow:hidden;margin-top:6px}.dh-file-bar i{display:block;height:100%;width:0;background:#8f6f33;transition:width .2s}' +
+    '.dh-file-btns{grid-column:1/-1;display:flex;gap:8px}' +
+    '.dh-file-btns button,.dh-file-err button{min-height:44px;padding:0 16px;border:1px solid #c8a96e;border-radius:9px;background:#fff;color:#1d1a16;font:inherit;font-size:15px;font-weight:700;cursor:pointer;text-transform:none}' +
+    '.dh-file-err{padding:10px 12px;border-radius:10px;background:#fbe9e7;color:#7d1c14;font-size:15px}.dh-file-err div{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}' +
+    '.dh-file button:focus-visible{outline:3px solid #1d1a16;outline-offset:2px}';
   document.head.appendChild(css);
 
   // Reads the gallery (Fotorama) once it is ready and takes the engrave-bg
@@ -224,6 +239,7 @@
 
     function setMode(m) {
       mode = m;
+      if (fileUi) setTimeout(function () { fileUi.mode(m); }, 0);
       document.body.classList.toggle('dh-hide-default', m !== 'default');
       chooser.style.display = m === 'choose' ? '' : 'none';
       bar.style.display = m === 'default' ? '' : 'none';
@@ -346,6 +362,128 @@
     } catch (e) { /* old browser: skip */ }
   }
 
+  // ---- the customer's file (photo / logo / PDF), attached right here ----
+  // 2all takes the file only on the payment page. Here it goes to our server as
+  // soon as it is chosen; the paid option is then selected (the price updates as
+  // usual) and the link is written on the order, which makes widget.js drop the
+  // second upload at checkout. No link on the order = checkout asks, as before.
+  var fileUi = null;
+  function fire(el) { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
+  function setupFile() {
+    if (!(FILE_LIVE || testMode()) || fileUi) return;
+    var form = document.querySelector('.cssFrmCatalog_ProductPage.clsSB_Product_Form') || document.getElementById('FrmCatalog');
+    var row = null, rows = form ? form.querySelectorAll('.clsCatalogElmExtraRow[isfileattachment="1"]') : [];
+    for (var i = 0; i < rows.length; i++) { var s0 = rows[i].querySelector('select.clsSelectChooseProduct'); if (s0 && /צירוף.*(תמונה|לוגו)/.test(s0.getAttribute('property_name') || '')) { row = rows[i]; break; } }
+    if (!row) return;
+    var sel = row.querySelector('select.clsSelectChooseProduct'), opt = null;
+    for (var k = 0; k < sel.options.length; k++) if (sel.options[k].value !== '0') { opt = sel.options[k]; break; }
+    var texts = [].slice.call(form.querySelectorAll('.clsTextChooseProduct')), named = function (re) { return texts.filter(function (t) { return re.test(t.getAttribute('property_name') || ''); })[0]; };
+    var link = named(/^\s*קישור לעיצוב/), notes = named(/^\s*הערות/);
+    if (!opt || !(link || notes)) return;
+    var price = Number(opt.getAttribute('data_price')) || 0, cur = null, busy = null, atPay = false, mode = '', thumb = '';
+
+    var box = document.createElement('div');
+    box.className = 'dh-file';
+    box.innerHTML = '<button type="button" class="dh-file-add">+ צירוף תמונה או לוגו' + (price ? ' (' + price + ' ₪)' : '') + '</button>' +
+      '<div class="dh-file-box" hidden><div class="dh-file-pic"></div><div class="dh-file-t" role="status"><b></b><span></span><div class="dh-file-bar"><i></i></div></div>' +
+      '<div class="dh-file-btns"><button type="button" data-f="swap">החלפה</button><button type="button" data-f="del">הסרה</button></div></div>' +
+      '<div class="dh-file-err" role="alert" hidden><span></span><div><button type="button" data-f="again">לנסות שוב</button><button type="button" data-f="pay">אצרף בדף התשלום</button></div></div>' +
+      '<input type="file" accept="image/*,application/pdf,.pdf,.svg,.ai" hidden>';
+    row.appendChild(box); row.classList.add('dh-file-row');
+    var $ = function (q) { return box.querySelector(q); };
+    var add = $('.dh-file-add'), card = $('.dh-file-box'), pic = $('.dh-file-pic'), name = $('.dh-file-t b'), sub = $('.dh-file-t span'), bar = $('.dh-file-bar'), fill = $('.dh-file-bar i'), err = $('.dh-file-err'), inp = $('input');
+
+    function choose(on) { var v = on ? opt.value : '0'; if (sel.value !== v) { sel.value = v; fire(sel); } }
+    // the order's own fields: only what is ours is ever written or cleared
+    function write(token) {
+      if (link) {
+        var v = token ? 'קובץ של הלקוח · ' + API_BASE + '/f/' + token : '';
+        if (v ? link.value !== v : /קובץ של הלקוח/.test(link.value)) { link.value = v; fire(link); }
+        return true;
+      }
+      var base = notes.value.replace(/\s*\[קובץ [A-Za-z0-9]{20}\]/, ''), n = token ? (base.trim() ? base.trim() + ' ' : '') + '[קובץ ' + token + ']' : base, max = parseInt(notes.getAttribute('maxlength'), 10) || 0;
+      if (max && n.length > max) return false;
+      if (notes.value !== n) { notes.value = n; fire(notes); }
+      return true;
+    }
+    function fail(text) { err.querySelector('span').textContent = text; err.hidden = false; }
+    function paint() {
+      add.hidden = !!(cur || busy || atPay); card.hidden = !(cur || busy || atPay);
+      bar.hidden = !busy; pic.style.backgroundImage = thumb && !atPay ? 'url("' + thumb + '")' : ''; pic.textContent = thumb && !atPay ? '' : atPay ? 'קובץ' : 'PDF';
+      name.textContent = atPay ? 'תצרפו את הקובץ בדף התשלום' : busy ? 'מעלים את הקובץ…' : cur ? '✓ הקובץ צורף' : '';
+      sub.textContent = atPay || busy || !cur ? '' : cur.name + (price ? ' · נוספו ' + price + ' ₪' : '');
+      $('[data-f="swap"]').hidden = !cur; $('[data-f="del"]').textContent = busy ? 'ביטול' : 'הסרה';
+    }
+    // puts the choice on the order, or takes it off while the customer is in the editor
+    function apply() {
+      if (mode === 'editor') { if (cur || atPay) choose(false); return; }
+      if (cur) { choose(true); if (!write(cur.token)) { cur = null; atPay = true; fail('ההערות ארוכות מדי ואין מקום לקישור לקובץ. קצרו אותן וצרפו שוב, או צרפו בדף התשלום.'); paint(); } }
+      else if (atPay) choose(true);
+    }
+    function clear() { if (busy) { busy.abort(); busy = null; } cur = null; atPay = false; choose(false); write(''); err.hidden = true; if (thumb) URL.revokeObjectURL(thumb); thumb = ''; paint(); }
+
+    function loadImg(url) { return new Promise(function (ok, no) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = no; im.src = url; }); }
+    function script(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+    // photos from the phone: turned upright and to a size the laser needs, no more
+    function prepare(f) {
+      if (/pdf$/i.test(f.type) || /\.(pdf|ai)$/i.test(f.name)) return Promise.resolve(f);
+      if (/svg/i.test(f.type) || /\.svg$/i.test(f.name)) return Promise.resolve(f);
+      var draw = function (blob) {
+        var url = URL.createObjectURL(blob);
+        return loadImg(url).then(function (im) {
+          var w = im.naturalWidth, h = im.naturalHeight, r = Math.min(1, 3000 / Math.max(w, h));
+          if (r === 1 && blob.size < 3e6 && /^image\/(jpeg|png|webp|gif)$/.test(blob.type)) return blob;
+          var c = document.createElement('canvas'); c.width = Math.round(w * r); c.height = Math.round(h * r);
+          var g = c.getContext('2d'), clearBg = /png|webp|gif/.test(blob.type); if (!clearBg) { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
+          g.drawImage(im, 0, 0, c.width, c.height);
+          return new Promise(function (ok, no) { c.toBlob(function (b) { if (b) ok(b); else no(new Error('canvas')); }, clearBg ? 'image/png' : 'image/jpeg', .92); });
+        }).then(function (b) { URL.revokeObjectURL(url); return b; }, function (e) { URL.revokeObjectURL(url); throw e; });
+      };
+      return draw(f).catch(function (e) {
+        if (!/hei[cf]/i.test(f.type + ' ' + f.name)) throw e;
+        return (window.heic2any ? Promise.resolve() : script('https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js')).then(function () { return window.heic2any({ blob: f, toType: 'image/jpeg', quality: .92 }); }).then(function (b) { return draw(Array.isArray(b) ? b[0] : b); });
+      });
+    }
+    function send(f) {
+      if (busy) busy.abort();
+      err.hidden = true; atPay = false; cur = null; write(''); choose(false);
+      var x = busy = new XMLHttpRequest(); fill.style.width = '4%';
+      if (thumb) URL.revokeObjectURL(thumb); thumb = ''; paint(); pic.textContent = '';
+      prepare(f).then(function (b) {
+        if (busy !== x) return;
+        if (!/pdf/i.test(b.type) && !/\.(pdf|ai)$/i.test(f.name)) { thumb = URL.createObjectURL(b); paint(); } else paint();
+        if (b.size > 12 * 1024 * 1024) { busy = null; paint(); return fail('הקובץ גדול מדי (עד 12 מגה). שלחו קובץ קטן יותר, או צרפו בדף התשלום.'); }
+        var bad = function () { if (busy !== x) return; busy = null; paint(); fail(x.status === 415 ? 'אי אפשר לפתוח את הקובץ הזה. צרפו תמונה או PDF.' : 'הקובץ לא עלה. בדקו את החיבור ונסו שוב.'); };
+        x.open('POST', API_BASE + '/api/files?product=' + encodeURIComponent(productId()) + '&name=' + encodeURIComponent(f.name || 'photo'));
+        x.setRequestHeader('content-type', 'application/octet-stream'); x.timeout = 120000;
+        x.upload.onprogress = function (e) { if (e.lengthComputable) fill.style.width = Math.max(4, Math.round(96 * e.loaded / e.total)) + '%'; };
+        x.onerror = x.ontimeout = bad;
+        x.onload = function () {
+          var j = null; try { j = JSON.parse(x.responseText); } catch (e) { /* not ours */ }
+          if (x.status !== 200 || !j || !/^[A-Za-z0-9]{20}$/.test(j.token || '')) return bad();
+          if (busy !== x) return;
+          busy = null; cur = { token: j.token, name: f.name && !/^image\.\w+$/i.test(f.name) ? f.name : (j.kind === 'pdf' ? 'קובץ PDF' : 'תמונה') }; paint(); apply();
+        };
+        x.send(b);
+      }).catch(function () { if (busy !== x) return; busy = null; paint(); fail('אי אפשר לפתוח את הקובץ הזה. צרפו תמונה או PDF.'); });
+    }
+    var pick = function () { inp.value = ''; inp.click(); };
+    add.onclick = pick; inp.onchange = function () { if (inp.files && inp.files[0]) send(inp.files[0]); };
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-f]'), a = b && b.getAttribute('data-f'); if (!a) return;
+      if (a === 'swap' || a === 'again') pick(); else if (a === 'del') clear(); else { err.hidden = true; atPay = true; paint(); apply(); }
+    });
+    if (sel.value !== '0') atPay = true;      // chosen before we got here
+    paint();
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest && e.target.closest('#BtnAddToBasket_Anchor, .CSS_BtnAddToBasket_Anchor');
+      if (!a || !form.contains(a)) return;
+      if (busy && mode !== 'editor') { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); name.textContent = 'רגע, הקובץ עוד עולה…'; box.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      apply();
+    }, true);
+    fileUi = { mode: function (m) { mode = m; if (m !== 'editor') apply(); else if (cur || atPay) { choose(false); if (link && /קובץ של הלקוח/.test(link.value)) write(''); } } };
+  }
+
   window.DHEditorLoader = VER;
   // התצוגה הרגילה (dan-editable) בתבנית מכירה רק את שמות הגופנים הישנים.
   // כאן נוספים השמות של 25.12.2026, כדי שגם בה הגופן יתחלף בלחיצה.
@@ -367,7 +505,7 @@
     }, true);
   }
 
-  function go() { setTimeout(reportProduct, 1500); watchPreviewFont(); findBgs(start); }
+  function go() { setTimeout(reportProduct, 1500); watchPreviewFont(); try { setupFile(); } catch (e) { /* the shop's own option stays */ } findBgs(start); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
   else go();
 }());

@@ -1983,7 +1983,29 @@
       const size = `${cm2(b.w)}×${cm2(b.h)} ס"מ`;
       toast((shrunk ? `הקובץ הוקטן כדי להיכנס לאזור. הגודל המקורי ${size}.` : `נטען בגודל המקורי, ${size}.`) + (d.units ? '' : ' בקובץ לא רשומות יחידות, הנחתי מ"מ.') + (left ? ' ' + left : ''), left || !d.units || shrunk ? 7000 : 0);
     }
-    const addFile = async file => (file && studio && (/\.dxf$/i.test(file.name || '') || /dxf/i.test(file.type || '')) ? addDxf(file) : addImageFile(file));
+    const addFile = async file => (file && studio && (/\.dxf$/i.test(file.name || '') || /dxf/i.test(file.type || '')) ? addDxf(file) : file && studio && (/pdf$/i.test(file.type || '') || /\.(pdf|ai)$/i.test(file.name || '')) ? addPdf(file) : addImageFile(file));
+    // A PDF becomes a picture. One page goes straight in; of several, one is picked.
+    async function addPdf(file) {
+      const target = replaceObj; replaceObj = null;
+      toast('פותחים את ה-PDF…');
+      let doc;
+      try {
+        const U = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/', lib = await import(U + 'pdf.min.mjs');
+        lib.GlobalWorkerOptions.workerSrc = U + 'pdf.worker.min.mjs';
+        doc = await lib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false, cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/cmaps/', cMapPacked: true, standardFontDataUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/standard_fonts/' }).promise;
+      } catch (e) { console.error(e); toast(e && e.name === 'PasswordException' ? 'ה-PDF נעול בסיסמה. בקשו מהלקוח קובץ פתוח' : 'ה-PDF לא נפתח. הורידו אותו ושמרו כתמונה'); return; }
+      const draw = async (n, edge) => { const pg = await doc.getPage(n), v = pg.getViewport({ scale: 1 }), view = pg.getViewport({ scale: edge / Math.max(v.width, v.height) }), c = document.createElement('canvas'); c.width = Math.ceil(view.width); c.height = Math.ceil(view.height); await pg.render({ canvasContext: c.getContext('2d'), viewport: view, background: 'rgba(255,255,255,1)' }).promise; return c; };
+      const n = doc.numPages < 2 ? 1 : await new Promise(done => {
+        const d = document.createElement('div'); d.className = 'dhe-pdf'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'בחירת עמוד');
+        d.innerHTML = `<div><h2>איזה עמוד להוסיף?</h2><div class="dhe-pdf-pages"></div><button type="button" class="dhe-btn">ביטול</button></div>`;
+        const end = v => { document.removeEventListener('keydown', esc, true); d.remove(); done(v); }, esc = e => { if (e.key === 'Escape') { e.stopPropagation(); end(0); } };
+        document.addEventListener('keydown', esc, true); d.querySelector('.dhe-btn').onclick = () => end(0); root.appendChild(d);
+        (async () => { for (let i = 1; i <= Math.min(doc.numPages, 24) && d.isConnected; i++) { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'עמוד ' + i); b.append(await draw(i, 260), document.createTextNode(String(i))); b.onclick = () => end(i); d.querySelector('.dhe-pdf-pages').append(b); if (i === 1) b.focus(); } })().catch(e => console.error(e));
+      });
+      if (!n) return;
+      const blob = await canvasBlob(await draw(n, 2600), 'image/png'); replaceObj = target;
+      await addImageFile(new File([blob], (file.name || 'קובץ').replace(/\.\w+$/, '') + '.png', { type: 'image/png' }));
+    }
 
     async function addImageFile(file) {
       if (!file) return;
@@ -2789,7 +2811,7 @@
         E.btnAddImg.hidden = false; E.btnAddImg.textContent = desk ? '+ לוגו / תמונה / DXF' : '+ לוגו / DXF';
         E.btnAddImg.addEventListener('click', () => pick(null));
         E.iReplace.addEventListener('click', () => pick(activeModel()));
-        E.imgFile.setAttribute('accept', 'image/*,.dxf');
+        E.imgFile.setAttribute('accept', 'image/*,.dxf,.pdf,.ai');
         E.vecFill.addEventListener('change', () => { const o = activeModel(); if (!o || o.type !== 'image') return; o.fill = E.vecFill.checked; placeObject(o, { select: true }); afterChange(true); });
         for (const [el, tall] of [[E.dimW, false], [E.dimH, true]]) {
           const go = () => { const v = parseFloat(el.value.replace(',', '.')) * 10, o = activeModel(); if (!(v >= 0.5) || !o || o.type !== 'image') return; const free = E.dimLock.getAttribute('aria-pressed') !== 'true', was = o.widthMm, h = was * o.aspect; if (Math.abs(v - (tall ? h : was)) < 0.05) return; delete o.prefW; if (!free) o.widthMm = tall ? v / o.aspect : v; else if (tall) o.aspect = v / was; else { o.widthMm = v; o.aspect = h / v; } if (placeObject(o, { select: true }).shrunk) toast('זה הגודל הגדול ביותר שנכנס לאזור'); syncPanel(false); afterChange(true); };
@@ -2958,6 +2980,7 @@
     const api = {
       start,
       kit: { EE, SYMBOLS, FONTS, ensureFont },
+      addFile(file) { endEdit(false); replaceObj = null; return addFile(file); },
       // the customer's words, clicked in the order's details
       async addLine(text, font) {
         const s = surf(), f = FONTS.some(x => x.id === font) ? font : lastFont;

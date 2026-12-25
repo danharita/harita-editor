@@ -362,3 +362,11 @@
   .dhe { padding: 10px; }
   .dhe .dhe-stepper output { min-width: 108px; }
 }
+
+.dhe-pdf { position: fixed; inset: 0; z-index: 60; background: rgba(29,26,22,.45); display: grid; place-items: center; padding: 14px; }
+.dhe-pdf > div { background: #fff; border-radius: 14px; padding: 16px; width: min(760px, 100%); max-height: 90vh; overflow: auto; display: grid; gap: 12px; }
+.dhe-pdf h2 { margin: 0; font-size: 19px; }
+.dhe-pdf-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.dhe-pdf-pages button { font: inherit; font-weight: 700; display: grid; gap: 4px; justify-items: center; padding: 8px; border: 1px solid #ddd3bf; border-radius: 10px; background: #fff; cursor: pointer; }
+.dhe-pdf-pages button:hover, .dhe-pdf-pages button:focus-visible { border-color: #8f6f33; }
+.dhe-pdf-pages canvas { max-width: 100%; height: auto; border: 1px solid #eee; }
