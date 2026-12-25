@@ -71,11 +71,11 @@
   display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
 .dhe .dhe-color i { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); flex: 0 0 auto; }
 .dhe .dhe-color[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
-.dhe .dhe-readout { width: 100%; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); min-height: 18px; }
+.dhe .dhe-readout { flex: 1 1 auto; display: flex; justify-content: center; gap: 12px; font-size: 13px; color: var(--muted); min-height: 18px; }
 /* under the photo: the size control and, at the far side, undo / redo (23.12),
    so the add buttons fit one row */
-.dhe .dhe-under { width: 100%; display: flex; align-items: center; gap: 8px; }
-.dhe .dhe-under .dhe-quick { width: auto; flex: 1; }
+.dhe .dhe-under { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dhe .dhe-under .dhe-quick { width: auto; flex: 0 1 auto; }
 .dhe .dhe-undo { display: inline-flex; gap: 6px; margin-inline-start: auto; }
 .dhe .dhe-undo .dhe-btn.icon { width: 38px; min-height: 36px; }
 .dhe .dhe-readout strong { color: var(--ink); font-weight: 600; }
@@ -101,7 +101,7 @@
 .dhe .dhe-edit textarea::placeholder { color: #8d857a; }
 .dhe .dhe-edit button { width: 46px; min-height: 46px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink);
   font-size: 20px; font-weight: 700; padding: 0; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); }
-.dhe .dhe-fonts { display: grid; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.dhe .dhe-fonts { display: grid; grid-template-columns: minmax(max-content, 1fr); gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .dhe .dhe-fonts::-webkit-scrollbar { display: none; }
 .dhe .dhe-fonts.dhe-dragging { cursor: grabbing; }
 .dhe .dhe-fonts.dhe-dragging .dhe-chip { pointer-events: none; }
@@ -109,8 +109,10 @@
 .dhe .dhe-fontscroll { position: relative; height: 4px; border-radius: 999px; background: var(--accent-soft); margin: 6px 6px 0; }
 .dhe .dhe-fontscroll-thumb { position: absolute; top: 0; height: 100%; min-width: 20%; border-radius: 999px; background: var(--accent); opacity: .5; cursor: grab; touch-action: none; }
 .dhe .dhe-fontscroll-thumb:active { cursor: grabbing; opacity: .75; }
-.dhe .dhe-font-row { display: flex; gap: 8px; width: max-content; }
-.dhe .dhe-chip { flex: 0 0 96px; min-height: 52px; border: 1px solid var(--line); border-radius: 10px;
+/* both rows are as wide as the longer one, and never narrower than the panel */
+.dhe .dhe-font-row { display: flex; gap: 8px; }
+/* a real width (not only a flex basis), so the row knows how wide it is and can be scrolled to its end */
+.dhe .dhe-chip { flex: 1 0 auto; width: 96px; min-height: 52px; border: 1px solid var(--line); border-radius: 10px;
   background: var(--surface-2); padding: 5px 8px; display: grid; gap: 1px; text-align: center; cursor: pointer; }
 .dhe .dhe-chip .sample { font-size: 18px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; }
 .dhe .dhe-chip .name { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -124,7 +126,7 @@
 .dhe .dhe-more-tabs button { min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); font-weight: 600; font-size: 14.5px; cursor: pointer; }
 .dhe .dhe-more-tabs button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .dhe .dhe-more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 5px; max-height: 320px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-.dhe .dhe-more-grid .dhe-chip { min-width: 0; min-height: 40px; padding: 2px 4px; align-content: center; border-radius: 8px; }
+.dhe .dhe-more-grid .dhe-chip { width: auto; min-width: 0; min-height: 40px; padding: 2px 4px; align-content: center; border-radius: 8px; }
 .dhe .dhe-more-grid .dhe-chip .sample { font-size: 17px; line-height: 1.3; text-overflow: clip; }
 .dhe .dhe-more-grid .dhe-chip .name { display: none; }
 .dhe .dhe-more-grid .dhe-chip.warn .sample { opacity: .35; }
@@ -156,10 +158,19 @@
 .dhe .dhe-sym span { font-size: 12px; line-height: 1.2; color: var(--ink); }
 .dhe .dhe-sym[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .dhe.dhe-sym-open .dhe-toolbar, .dhe.dhe-sym-open .dhe-readout,
-.dhe.dhe-sym-open [data-el="panelText"], .dhe.dhe-sym-open [data-el="panelSym"], .dhe.dhe-sym-open [data-el="panelImg"] { display: none; }
+.dhe.dhe-sym-open [data-el="panelText"], .dhe.dhe-sym-open [data-el="panelImg"] { display: none; }
 .dhe .dhe-credits { display: block; margin-top: 6px; font-size: 11.5px; color: var(--muted); text-align: center; }
 .dhe .dhe-sym:hover { border-color: var(--accent); }
 
+/* under the product: size and letter height, then edit / delete / move beside
+   undo and redo. With a picker open only size and undo stay, on one line. */
+.dhe .dhe-act-row { flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.dhe .dhe-acts { display: flex; gap: 6px; }
+.dhe .dhe-acts[hidden], .dhe .dhe-acts [hidden] { display: none; }
+.dhe .dhe-act-row .dhe-undo { margin-inline-start: auto; }
+.dhe.dhe-more-open .dhe-acts, .dhe.dhe-sym-open .dhe-acts, .dhe.dhe-more-open .dhe-nudge, .dhe.dhe-sym-open .dhe-nudge, .dhe:not(.dhe-has-sel) .dhe-nudge { display: none; }
+.dhe.dhe-more-open .dhe-act-row, .dhe.dhe-sym-open .dhe-act-row { flex: 0 0 auto; margin-inline-start: auto; }
+.dhe .dhe-stage-wrap > .dhe-nudge { margin-top: 8px; }
 .dhe .dhe-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .dhe .dhe-nudge-label { font-size: 13px; font-weight: 600; color: var(--muted); margin-inline-end: 4px; }
 .dhe .dhe-nudge button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); display: inline-grid;
@@ -186,7 +197,7 @@
   .dhe .dhe-panel { padding: 10px; gap: 8px; }
   .dhe [data-el="panelText"] > h2 { display: none; }
   .dhe .dhe-fonts, .dhe .dhe-font-row { gap: 6px; }
-  .dhe .dhe-chip { flex-basis: 84px; min-height: 44px; padding: 3px 6px; }
+  .dhe .dhe-chip { width: 84px; min-height: 44px; padding: 3px 6px; }
   .dhe .dhe-chip .sample { font-size: 16px; }
   .dhe .dhe-chip .name { font-size: 10.5px; }
   .dhe .dhe-fontscroll { margin-top: 2px; }
@@ -202,6 +213,7 @@
   .dhe .dhe-toolbar { flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; }
   .dhe .dhe-toolbar::-webkit-scrollbar { display: none; }
   .dhe .dhe-toolbar .dhe-btn { min-height: 42px; padding: 0 10px; font-size: 15px; white-space: nowrap; flex: 0 0 auto; }
+  .dhe .dhe-acts .dhe-btn { min-height: 42px; padding: 0 11px; font-size: 15px; white-space: nowrap; }
   .dhe .dhe-row { gap: 8px; }
   .dhe .dhe-row .dhe-btn { min-height: 42px; padding: 0 12px; font-size: 15px; }
   .dhe .dhe-nudge-toggle { display: inline-flex; }

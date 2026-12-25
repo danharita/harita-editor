@@ -618,17 +618,27 @@
       <div class="dhe-loading" data-el="loading">טוען את העורך…</div>
     </div>
     <div class="dhe-colors" data-el="colors" role="group" aria-label="צבע" hidden></div>
-    <div class="dhe-readout"><span data-el="selInfo"></span></div>
     <div class="dhe-under">
     <div class="dhe-quick" data-el="quick" hidden>
       ${sizeControl()}
       <span class="dhe-fine" data-el="pinchHint" hidden>אפשר גם לצבוט בשתי אצבעות על התמונה</span>
     </div>
+    <div class="dhe-readout"><span data-el="selInfo"></span></div>
+    <div class="dhe-act-row">
+    <span class="dhe-acts" data-el="actions" hidden>
+      <button class="dhe-btn" data-el="btnEditTxt" type="button" aria-label="עריכת הטקסט"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> עריכה</button>
+      <button class="dhe-btn" data-el="btnSwapSym" type="button" aria-label="החלפת סמל">החלפה</button>
+      <button class="dhe-btn" data-el="iReplace" type="button" aria-label="החלפת קובץ">החלפה</button>
+      <button class="dhe-btn danger" data-el="btnDelete" type="button">מחיקה</button>
+      <button class="dhe-btn dhe-nudge-toggle" type="button" aria-expanded="false">הזזה</button>
+    </span>
     <span class="dhe-undo">
     <button class="dhe-btn icon" data-el="btnUndo" type="button" aria-label="ביטול" title="ביטול"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l5 5-5 5"/><path d="M20 12H9a5 5 0 0 0 0 10h2"/></svg></button>
     <button class="dhe-btn icon" data-el="btnRedo" type="button" aria-label="חזרה" title="חזרה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7l-5 5 5 5"/><path d="M4 12h11a5 5 0 0 1 0 10h-2"/></svg></button>
     </span>
     </div>
+    </div>
+    ${nudgeRow()}
   </div>
   <div class="dhe-toolbar">
     <button class="dhe-btn" data-el="btnAddText" type="button">+ טקסט</button>
@@ -651,23 +661,10 @@
       <div class="dhe-more-tabs" data-el="moreTabs" role="group" aria-label="שפת הגופן"><button type="button" data-lang="he">עברית</button><button type="button" data-lang="en">English</button><button type="button" data-close="1">סגירה</button></div>
       <div class="dhe-more-grid" data-el="moreGrid" role="group" aria-label="עוד גופנים"></div>
     </div>
-    <div class="dhe-row">
-      <button class="dhe-btn" data-el="btnEditTxt" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> עריכת הטקסט</button>
-      <button class="dhe-btn danger" data-el="tDelete" type="button">מחיקה</button>
-      <button class="dhe-btn dhe-nudge-toggle" type="button" aria-expanded="false">הזזה</button>
-    </div>
-    ${nudgeRow()}
-  </section>
-  <section class="dhe-panel" data-el="panelSym" hidden>
-    <h2 data-el="symTitle">סמל</h2>
-    <div class="dhe-row"><button class="dhe-btn" data-el="btnSwapSym" type="button">החלפת סמל</button><button class="dhe-btn danger" data-el="sDelete" type="button">מחיקה</button><button class="dhe-btn dhe-nudge-toggle" type="button" aria-expanded="false">הזזה</button></div>
-    ${nudgeRow()}
   </section>
   <section class="dhe-panel" data-el="panelImg" hidden>
     <h2>הלוגו / התמונה שלכם</h2>
     <p class="dhe-hint">המעצב שלנו יכין את הקובץ לחריטה ויאשר אותו איתכם לפני הביצוע. כאן קובעים את הגודל והמיקום.</p>
-    <div class="dhe-row"><button class="dhe-btn" data-el="iReplace" type="button">החלפת קובץ</button><button class="dhe-btn danger" data-el="iDelete" type="button">מחיקה</button><button class="dhe-btn dhe-nudge-toggle" type="button" aria-expanded="false">הזזה</button></div>
-    ${nudgeRow()}
   </section>
   <div class="dhe-issues" data-el="issues" hidden aria-live="polite"></div>
   <div class="dhe-save">
@@ -1429,6 +1426,12 @@
       }
     }
 
+    // The written text to go back to on this side: the last one touched.
+    let lastTextId = null;
+    function textToReturn() {
+      const t = cur().objects.filter(x => x.type === 'text' && String(x.text || '').trim());
+      return t.find(x => x.id === lastTextId) || t[t.length - 1] || null;
+    }
     function syncPanel(reset) {
       const o = activeModel();
       if (editingId && (!o || o.id !== editingId)) endEdit();
@@ -1436,7 +1439,15 @@
       E.panelEmpty.hidden = !!o;
       E.panelText.hidden = !(o && o.type === 'text');
       if (E.panelText.hidden) toggleMoreFonts(false);
-      E.panelSym.hidden = !(o && o.type === 'symbol');
+      // what can be done with the selected object, right under the product
+      E.actions.hidden = !o;
+      root.classList.toggle('dhe-has-sel', !!o);
+      E.btnEditTxt.hidden = !(o && o.type === 'text');
+      E.btnSwapSym.hidden = !(o && o.type === 'symbol');
+      E.iReplace.hidden = !(o && o.type === 'image');
+      E.btnDelete.setAttribute('aria-label', !o ? 'מחיקה' : o.type === 'text' ? 'מחיקת הטקסט' : o.type === 'symbol' ? 'מחיקת הסמל: ' + symLabel(o.symbol) : 'מחיקת הלוגו / התמונה');
+      if (o && o.type === 'text') lastTextId = o.id;
+      E.btnAddText.textContent = !textToReturn() ? '+ טקסט' : o && o.type === 'text' ? '+ עוד טקסט' : 'חזרה לטקסט';
       E.panelImg.hidden = !(o && o.type === 'image');
       // Selecting/tapping any object collapses the "בחרו סמל" picker grid,
       // so it doesn't linger over the text panel and confuse the customer.
@@ -1445,8 +1456,6 @@
       if (!o) { editId = null; updateReadout(); return; }
       if (o.type === 'text') {
         if (reset || editId !== o.id) buildFontChips(o); else updateFontChips(o);
-      } else if (o.type === 'symbol') {
-        E.symTitle.textContent = 'סמל: ' + symLabel(o.symbol);
       }
       editId = o.id;
       updateReadout();
@@ -2270,11 +2279,20 @@
           if (moved) setTimeout(() => strip.classList.remove('dhe-dragging'), 0);
         });
       }());
-      E.btnAddText.addEventListener('click', addText);
+      // After a symbol or a logo, "text" means going back to what was written,
+      // not one more box. A second box is offered only while a text is selected.
+      E.btnAddText.addEventListener('click', () => {
+        const o = activeModel(), t = textToReturn();
+        if (t && !(o && o.type === 'text')) {
+          canvas.setActiveObject(foMap.get(t.id));
+          canvas.requestRenderAll();
+          syncPanel(true);
+        } else addText();
+      });
       E.btnAddSym.addEventListener('click', () => {
         // a full surface: say so before the choice, not after it
         const cap = Math.min(surf().limits.symbols, bridge.symbolCap);
-        if (E.symPanel.hidden && cur().objects.filter(o => o.type === 'symbol').length >= cap) { toast(`אפשר עד ${cap} סמלים על ה${surf().label}. להחלפה: נגיעה בסמל ואז "החלפת סמל"`); return; }
+        if (E.symPanel.hidden && cur().objects.filter(o => o.type === 'symbol').length >= cap) { toast(`אפשר עד ${cap} סמלים על ה${surf().label}. להחלפה: נגיעה בסמל ואז "החלפה"`); return; }
         toggleSymbols(E.symPanel.hidden);
       });
       E.symTabs.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { if (b.dataset.close) toggleSymbols(false); else buildSymGrid(b.dataset.cat); if (b.dataset.close) syncPanel(true); } });
@@ -2285,15 +2303,13 @@
       E.editTa.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); endEdit(); } });
       E.editDone.addEventListener('click', () => endEdit());
       E.btnEditTxt.addEventListener('click', () => startEdit(activeModel()));
-      E.tDelete.addEventListener('click', deleteActive);
-      E.sDelete.addEventListener('click', deleteActive);
+      E.btnDelete.addEventListener('click', deleteActive);
       // customer image (only when the product sells the "attach image/logo" upgrade)
       if (IMG_OPT) {
         E.btnAddImg.hidden = false;
         E.btnAddImg.textContent = '+ לוגו/תמונה' + (IMG_OPT.price ? ` ${IMG_OPT.price}` : '');
         E.btnAddImg.addEventListener('click', () => { replaceObj = null; E.imgFile.value = ''; E.imgFile.click(); });
         E.iReplace.addEventListener('click', () => { replaceObj = activeModel(); E.imgFile.value = ''; E.imgFile.click(); });
-        E.iDelete.addEventListener('click', deleteActive);
         E.imgFile.addEventListener('change', () => addImageFile(E.imgFile.files && E.imgFile.files[0]));
       }
       E.btnSave.addEventListener('click', save);
