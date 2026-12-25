@@ -24,7 +24,12 @@
   // Invisible direction marks that come in with copy/paste — removed silently.
   const BIDI_CTRL_RE = /[‎‏‪-‮⁦-⁩]/g;
   const RTL_RE = /[֐-׿יִ-ﭏ؀-ۿ]/;
-  const LTR_RE = /[A-Za-zÀ-ɏ]/;
+  const LTR_RE = /[A-Za-zÀ-ɏͰ-ϿЀ-ԯ]/;
+  // Arabic letters change shape by their neighbours, so they go through a real
+  // shaper (HarfBuzz), given with setShaper. Without one they count as missing.
+  const ARABIC_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFC]/;
+  let shaper = null;   // (fontId, text) -> [{ gid, dx, dy, ax }] in visual order, font units
+  function setShaper(fn) { shaper = fn; }
 
   function init(deps) {
     opentype = deps.opentype;
@@ -75,7 +80,7 @@
       if (ch === '\n') continue;
       if (FORBIDDEN_RE.test(ch)) { forbidden.add(ch); continue; }
       if (ch === ' ') continue;
-      if (font.charToGlyphIndex(ch) === 0) missing.add(ch);
+      if (font.charToGlyphIndex(ch) === 0 || (!shaper && ARABIC_RE.test(ch))) missing.add(ch);
     }
     return { missing: [...missing], forbidden: [...forbidden] };
   }
@@ -119,8 +124,8 @@
     for (const idx of order) {
       const rtl = (levels[idx] & 1) === 1;
       const last = runs[runs.length - 1];
-      if (last && last.rtl === rtl) last.text += chars[idx];
-      else runs.push({ rtl, text: chars[idx] });
+      if (last && last.rtl === rtl) { last.text += chars[idx]; last.raw += line[idx]; }
+      else runs.push({ rtl, text: chars[idx], raw: line[idx] });
     }
     return runs;
   }
@@ -238,7 +243,7 @@
   // ---------------------------------------------------------------------- text
 
   function letterHeight(font, sizeMm) {
-    for (const ch of ['ה', 'H', 'ם', 'E']) {
+    for (const ch of ['ה', 'H', 'ם', 'E', 'ا']) {
       const gi = font.charToGlyphIndex(ch);
       if (gi) {
         const b = font.glyphs.get(gi).getBoundingBox();
@@ -271,6 +276,15 @@
       const parts = [];
       if (line.length) {
         for (const r of visualRuns(line)) {
+          if (r.rtl && shaper && ARABIC_RE.test(r.raw)) {
+            // back to the order it was typed in; the shaper returns it as drawn
+            const k = size / font.unitsPerEm;
+            for (const g of shaper(opts.fontId, r.raw.split('').reverse().join(''))) {
+              parts.push({ path: font.glyphs.get(g.gid).getPath(x + g.dx * k, -g.dy * k, size) });
+              x += g.ax * k;
+            }
+            continue;
+          }
           let o = { kerning: !r.rtl, features: { liga: !r.rtl, rlig: !r.rtl } }, path;
           // some fonts hold ligature tables opentype.js can't read and throws on:
           // the same letters are drawn without joining them
@@ -580,6 +594,6 @@
   return {
     init, loadFont, hasFont, getFont, layoutText, layoutSymbol, union, translate, scalePolys,
     bbox, polysToPathD, toDXF, toSVG, parsePathD, flattenCommands, visualRuns, checkChars,
-    cleanText, baseDir,
+    cleanText, baseDir, setShaper,
   };
 }));

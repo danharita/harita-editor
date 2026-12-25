@@ -33,7 +33,7 @@
     ['g_bellefair', 'Bellefair', 'he', 'serif', 'bellefair@0.4.1/400Regular/Bellefair_400Regular.ttf'],
     ['g_noto_rashi_hebrew', 'Noto Rashi Hebrew', 'he', 'serif', 'noto-rashi-hebrew@0.4.2/600SemiBold/NotoRashiHebrew_600SemiBold.ttf'],
     ['g_playpen_sans_hebrew', 'Playpen Sans Hebrew', 'he', 'hand', 'playpen-sans-hebrew@0.4.1/600SemiBold/PlaypenSansHebrew_600SemiBold.ttf'],
-    ['g_solitreo', 'Solitreo', 'he', 'hand', 'solitreo@0.4.0/400Regular/Solitreo_400Regular.ttf'],
+    ['g_gveret_levin', 'Gveret Levin', 'he', 'hand', 'gveret-levin@0.4.0/400Regular/GveretLevin_400Regular.ttf'],
     ['g_amatic_sc', 'Amatic SC', 'he', 'hand', 'amatic-sc@0.4.2/700Bold/AmaticSC_700Bold.ttf'],
     ['g_rubik_bubbles', 'Rubik Bubbles', 'he', 'print', 'rubik-bubbles@0.4.0/400Regular/RubikBubbles_400Regular.ttf', 8],
     ['g_rubik_wet_paint', 'Rubik Wet Paint', 'he', 'print', 'rubik-wet-paint@0.4.0/400Regular/RubikWetPaint_400Regular.ttf', 8],
@@ -59,10 +59,30 @@
     ['g_rye', 'Rye', 'en', 'serif', 'rye@0.4.1/400Regular/Rye_400Regular.ttf', 6],
     ['g_pirata_one', 'Pirata One', 'en', 'serif', 'pirata-one@0.4.1/400Regular/PirataOne_400Regular.ttf'],
     ['g_uncial_antiqua', 'Uncial Antiqua', 'en', 'serif', 'uncial-antiqua@0.4.1/400Regular/UncialAntiqua_400Regular.ttf'],
+    ['g_marck_script', 'Marck Script', 'ru', 'script', 'marck-script@0.4.1/400Regular/MarckScript_400Regular.ttf'],
+    ['g_caveat', 'Caveat', 'ru', 'script', 'caveat@0.4.2/700Bold/Caveat_700Bold.ttf'],
+    ['g_bad_script', 'Bad Script', 'ru', 'script', 'bad-script@0.4.1/400Regular/BadScript_400Regular.ttf'],
+    ['g_shantell_sans', 'Shantell Sans', 'ru', 'script', 'shantell-sans@0.4.1/600SemiBold/ShantellSans_600SemiBold.ttf'],
+    ['g_playfair_display', 'Playfair Display', 'ru', 'serif', 'playfair-display@0.4.2/700Bold/PlayfairDisplay_700Bold.ttf'],
+    ['g_oswald', 'Oswald', 'ru', 'print', 'oswald@0.4.2/600SemiBold/Oswald_600SemiBold.ttf'],
+    ['g_ruslan_display', 'Ruslan Display', 'ru', 'serif', 'ruslan-display@0.4.1/400Regular/RuslanDisplay_400Regular.ttf'],
+    ['g_cairo', 'Cairo', 'ar', 'print', 'cairo@0.4.2/700Bold/Cairo_700Bold.ttf'],
+    ['g_amiri', 'Amiri', 'ar', 'serif', 'amiri@0.4.1/700Bold/Amiri_700Bold.ttf'],
+    ['g_aref_ruqaa', 'Aref Ruqaa', 'ar', 'hand', 'aref-ruqaa@0.4.1/700Bold/ArefRuqaa_700Bold.ttf'],
+    ['g_noto_nastaliq_urdu', 'Noto Nastaliq Urdu', 'ar', 'hand', 'noto-nastaliq-urdu@0.4.2/700Bold/NotoNastaliqUrdu_700Bold.ttf'],
+    ['g_playpen_sans_arabic', 'Playpen Sans Arabic', 'ar', 'hand', 'playpen-sans-arabic@0.4.1/600SemiBold/PlaypenSansArabic_600SemiBold.ttf'],
+    ['g_marhey', 'Marhey', 'ar', 'hand', 'marhey@0.4.2/600SemiBold/Marhey_600SemiBold.ttf'],
+    ['g_katibeh', 'Katibeh', 'ar', 'serif', 'katibeh@0.4.1/400Regular/Katibeh_400Regular.ttf'],
+    ['g_lemonada', 'Lemonada', 'ar', 'print', 'lemonada@0.4.2/600SemiBold/Lemonada_600SemiBold.ttf'],
+    ['g_lalezar', 'Lalezar', 'ar', 'print', 'lalezar@0.4.1/400Regular/Lalezar_400Regular.ttf'],
+    ['g_reem_kufi', 'Reem Kufi', 'ar', 'print', 'reem-kufi@0.4.2/700Bold/ReemKufi_700Bold.ttf'],
+    ['g_kufam', 'Kufam', 'ar', 'print', 'kufam@0.4.1/700Bold/Kufam_700Bold.ttf'],
+    ['g_badeen_display', 'Badeen Display', 'ar', 'print', 'badeen-display@0.4.0/400Regular/BadeenDisplay_400Regular.ttf'],
   ];
   // Offered for a few hours on 24.12.2026 and dropped as too alike. Still
   // loadable, so drafts and designs made with them keep working.
   const DROPPED = [
+    ['g_solitreo', 'Solitreo', 'he', 'hand', 'solitreo@0.4.0/400Regular/Solitreo_400Regular.ttf'],
     ['g_secular_one', 'Secular One', 'he', 'print', 'secular-one@0.4.1/400Regular/SecularOne_400Regular.ttf'],
     ['g_rubik', 'Rubik', 'he', 'print', 'rubik@0.4.2/600SemiBold/Rubik_600SemiBold.ttf'],
     ['g_assistant', 'Assistant', 'he', 'print', 'assistant@0.4.1/700Bold/Assistant_700Bold.ttf'],
@@ -81,26 +101,27 @@
     ['g_yellowtail', 'Yellowtail', 'en', 'script', 'yellowtail@0.4.1/400Regular/Yellowtail_400Regular.ttf'],
     ['g_pinyon_script', 'Pinyon Script', 'en', 'script', 'pinyon-script@0.4.1/400Regular/PinyonScript_400Regular.ttf'],
     ['g_italianno', 'Italianno', 'en', 'script', 'italianno@0.4.1/400Regular/Italianno_400Regular.ttf'],
-    ['g_marck_script', 'Marck Script', 'en', 'script', 'marck-script@0.4.1/400Regular/MarckScript_400Regular.ttf'],
-    ['g_caveat', 'Caveat', 'en', 'script', 'caveat@0.4.2/700Bold/Caveat_700Bold.ttf'],
-    ['g_playfair_display', 'Playfair Display', 'en', 'serif', 'playfair-display@0.4.2/700Bold/PlayfairDisplay_700Bold.ttf'],
     ['g_cinzel', 'Cinzel', 'en', 'serif', 'cinzel@0.4.2/700Bold/Cinzel_700Bold.ttf'],
     ['g_cormorant_garamond', 'Cormorant Garamond', 'en', 'serif', 'cormorant-garamond@0.4.1/700Bold/CormorantGaramond_700Bold.ttf'],
     ['g_merriweather', 'Merriweather', 'en', 'serif', 'merriweather@0.4.2/700Bold/Merriweather_700Bold.ttf'],
     ['g_eb_garamond', 'EB Garamond', 'en', 'serif', 'eb-garamond@0.4.3/600SemiBold/EBGaramond_600SemiBold.ttf'],
-    ['g_oswald', 'Oswald', 'en', 'print', 'oswald@0.4.2/600SemiBold/Oswald_600SemiBold.ttf'],
     ['g_anton', 'Anton', 'en', 'print', 'anton@0.4.2/400Regular/Anton_400Regular.ttf'],
     ['g_poppins', 'Poppins', 'en', 'print', 'poppins@0.4.1/600SemiBold/Poppins_600SemiBold.ttf'],
     ['g_raleway', 'Raleway', 'en', 'print', 'raleway@0.4.2/700Bold/Raleway_700Bold.ttf'],
     ['g_stardos_stencil', 'Stardos Stencil', 'en', 'print', 'stardos-stencil@0.4.0/700Bold/StardosStencil_700Bold.ttf'],
     ['g_medievalsharp', 'MedievalSharp', 'en', 'serif', 'medievalsharp@0.4.1/400Regular/MedievalSharp_400Regular.ttf'],
   ];
+  // Fonts per language, in the order they are shown. A font may serve two.
+  const RUSSIAN = ['g_great_vibes', 'g_marck_script', 'g_caveat', 'g_pacifico', 'g_lobster', 'g_bad_script', 'g_shantell_sans', 'g_montserrat', 'g_playfair_display', 'g_comfortaa', 'g_oswald', 'g_amatic_sc', 'g_ruslan_display'];
+  const ARABIC = ['g_cairo', 'g_amiri', 'g_aref_ruqaa', 'g_noto_nastaliq_urdu', 'g_playpen_sans_arabic', 'g_marhey', 'g_katibeh', 'g_lemonada', 'g_lalezar', 'g_reem_kufi', 'g_kufam', 'g_badeen_display'];
   // The site has no option for these, so the closest "סוג כתב" is ticked and
   // the real name goes into the notes.
-  const NEAR = { 'he-print': 'דפוס דוד', 'he-serif': 'גוטמן סתם', 'he-hand': 'כתב יד', 'en-script': 'English 4 (כתב מחובר)', 'en-serif': 'English 1', 'en-print': 'English 1' };
+  const NEAR = { 'he-print': 'דפוס דוד', 'he-serif': 'גוטמן סתם', 'he-hand': 'כתב יד', 'en-script': 'English 4 (כתב מחובר)', 'en-serif': 'English 1', 'en-print': 'English 1',
+    'ru-script': 'English 1', 'ru-serif': 'English 1', 'ru-print': 'English 1', 'ar-serif': 'דפוס דוד', 'ar-hand': 'דפוס דוד', 'ar-print': 'דפוס דוד' };
   const FONTS = SITE.map(f => Object.assign({ url: SITE_BASE + f.file.split('/').map(encodeURIComponent).join('/') }, f))
     .concat(GOOGLE.concat(DROPPED).map(([id, label, lang, kind, file, minMm]) => ({
       id, label, en: lang === 'en', kind, google: true, minMm: minMm || 0, near: NEAR[lang + '-' + kind], url: GOOGLE_BASE + file,
+      lang, ru: RUSSIAN.indexOf(id) + 1, ar: ARABIC.indexOf(id) + 1,   // 0 = not for that language, else its place
       dropped: DROPPED.some(d => d[0] === id),
     })));
   if (typeof module === 'object' && module.exports) module.exports = FONTS;

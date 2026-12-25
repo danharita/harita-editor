@@ -225,6 +225,22 @@
   }
 
   const fontJobs = {};
+  // Arabic letters join and change shape: a shaping library, loaded only then.
+  let shaperJob = null;
+  function ensureShaper() {
+    if (!shaperJob) {
+      shaperJob = import(HERE + 'src/shaper.js?v=' + VERSION).then(m => m.makeShaper(HERE)).then(sh => { EE.setShaper(sh.shape); return sh; });
+      shaperJob.catch(() => { shaperJob = null; });
+    }
+    return shaperJob;
+  }
+  // Russian and Arabic fonts are shown by what the customer types, so the usual
+  // Hebrew and English strip stays as it is for everyone else.
+  const scriptOf = t => (/[\u0600-\u06FF\u0750-\u077F]/.test(t || '') ? 'ar' : /[\u0400-\u04FF]/.test(t || '') ? 'ru' : null);
+  const fontsFor = sc => FONTS.filter(f => f[sc]).sort((a, b) => a[sc] - b[sc]);
+  const inTab = (f, tab) => (tab === 'ru' || tab === 'ar' ? !!f[tab] : f.lang === tab);
+  const SCRIPT_FONT = { ru: 'g_montserrat', ar: 'g_cairo' };
+
   function ensureFont(id) {
     if (!fontJobs[id]) {
       const f = FONTS.find(x => x.id === id);
@@ -232,6 +248,7 @@
         const res = await fetch(f.url);
         if (!res.ok) throw new Error('font ' + f.label + ' ' + res.status);
         const buf = await res.arrayBuffer();
+        if (f.ar) (await ensureShaper()).add(id, buf.slice(0));
         EE.loadFont(id, buf.slice(0));
         try {
           const face = new FontFace('dh-' + id, buf.slice(0));
@@ -658,7 +675,7 @@
     ${fontScrollBar()}
     <button class="dhe-btn dhe-more-btn" data-el="btnMoreFonts" type="button" aria-expanded="false">עוד גופנים</button>
     <div class="dhe-more" data-el="moreFonts" hidden>
-      <div class="dhe-more-tabs" data-el="moreTabs" role="group" aria-label="שפת הגופן"><button type="button" data-lang="he">עברית</button><button type="button" data-lang="en">English</button><button type="button" data-close="1">סגירה</button></div>
+      <div class="dhe-more-tabs" data-el="moreTabs" role="group" aria-label="שפת הגופן"><button type="button" data-lang="he">עברית</button><button type="button" data-lang="en">English</button><button type="button" data-lang="ru" aria-label="רוסית">Рус</button><button type="button" data-lang="ar" aria-label="ערבית">عربي</button><button type="button" data-close="1">סגירה</button></div>
       <div class="dhe-more-grid" data-el="moreGrid" role="group" aria-label="עוד גופנים"></div>
     </div>
   </section>
@@ -1352,7 +1369,7 @@
       if (!open) { syncFontScroll(); return; }
       endEdit();                       // closes the keyboard and uncovers the product
       const o = activeModel();
-      buildMoreFonts(o && o.text.trim() && !hasHebrew(o.text) ? 'en' : 'he');
+      buildMoreFonts((o && scriptOf(o.text)) || (o && o.text.trim() && !hasHebrew(o.text) ? 'en' : 'he'));
       showWithProduct(E.moreFonts);
     }
     // The product and the open picker on one screen, once: after this, trying
@@ -1361,38 +1378,54 @@
       const top = E.stageWrap.getBoundingClientRect().top;
       if (top < 0 || panel.getBoundingClientRect().bottom > window.innerHeight - 110) window.scrollBy({ top: top - 6, behavior: 'smooth' });
     }
+    // Loads a font when its button scrolls into view inside `box`.
+    function lazyFonts(box) {
+      const load = id => ensureFont(id).then(() => { const o = activeModel(); if (o && o.type === 'text') updateFontChips(o); })
+        .catch(() => { const b = box.querySelector(`[data-font="${id}"]`); if (b) b.classList.remove('loading'); });
+      if (!('IntersectionObserver' in window)) return { observe: b => load(b.dataset.font), disconnect() {} };
+      const io = new IntersectionObserver(es => {
+        for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); load(e.target.dataset.font); }
+      }, { root: box, rootMargin: '200px' });
+      return io;
+    }
     function buildMoreFonts(tab) {
       moreTab = tab;
       for (const b of E.moreTabs.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === tab));
       if (moreSeen) moreSeen.disconnect();
       E.moreGrid.innerHTML = '';
       E.moreGrid.scrollTop = 0;
-      const load = id => ensureFont(id).then(() => { const o = activeModel(); if (o && o.type === 'text') updateFontChips(o); })
-        .catch(() => { const b = E.moreGrid.querySelector(`[data-font="${id}"]`); if (b) b.classList.remove('loading'); });
-      moreSeen = 'IntersectionObserver' in window ? new IntersectionObserver(es => {
-        for (const e of es) if (e.isIntersecting) { moreSeen.unobserve(e.target); load(e.target.dataset.font); }
-      }, { root: E.moreGrid, rootMargin: '200px' }) : null;
-      for (const f of FONTS) {
-        if (!f.google || f.dropped || !!f.en !== (tab === 'en')) continue;
+      moreSeen = lazyFonts(E.moreGrid);
+      for (const f of tab === 'ru' || tab === 'ar' ? fontsFor(tab) : FONTS) {
+        if (!f.google || f.dropped || !inTab(f, tab)) continue;
         if (f.minMm && surf().areaMm.h < f.minMm * 2.5) continue;   // needs large letters
         const b = fontChip(f);
         E.moreGrid.appendChild(b);
-        if (moreSeen) moreSeen.observe(b); else load(f.id);
+        moreSeen.observe(b);
       }
       const o = activeModel();
       if (o && o.type === 'text') updateFontChips(o);
     }
 
+    let stripScript = null, stripSeen = null;
     function buildFontChips(o) {
       E.fontChips.innerHTML = '';
+      if (stripSeen) { stripSeen.disconnect(); stripSeen = null; }
+      stripScript = scriptOf(o.text);
       const rowHe = document.createElement('div'); rowHe.className = 'dhe-font-row';
       const rowEn = document.createElement('div'); rowEn.className = 'dhe-font-row';
       E.fontChips.append(rowHe, rowEn);   // Hebrew on top, English below
       // Google fonts already used in this design come first in their row
       const used = new Set(allObjects().filter(x => x.type === 'text').map(x => x.font));
       used.add(o.font);
-      for (const f of FONTS.filter(x => x.google && used.has(x.id)).concat(FONTS.filter(x => !x.google))) {
-        (f.en ? rowEn : rowHe).appendChild(fontChip(f));
+      if (stripScript) {
+        // Russian or Arabic text: only fonts that can write it, over both rows
+        const list = fontsFor(stripScript).filter(f => !f.minMm || surf().areaMm.h >= f.minMm * 2.5);
+        stripSeen = lazyFonts(E.fontChips);
+        list.forEach((f, i) => { const b = fontChip(f); (i < Math.ceil(list.length / 2) ? rowHe : rowEn).appendChild(b); stripSeen.observe(b); });
+      } else {
+        for (const f of FONTS.filter(x => x.google && used.has(x.id) && (x.lang === 'he' || x.lang === 'en')).concat(FONTS.filter(x => !x.google))) {
+          (f.en ? rowEn : rowHe).appendChild(fontChip(f));
+        }
       }
       updateFontChips(o);
       const on = E.fontChips.querySelector(`[data-font="${o.font}"]`);
@@ -1406,10 +1439,13 @@
 
     function updateFontChips(o) {
       if (!o || o.type !== 'text') return;
+      if (scriptOf(o.text) !== stripScript) { buildFontChips(o); return; }
       const line = (o.text.split('\n').find(l => l.trim()) || '').trim();
       const only = re => [...line.replace(re, ' ').replace(/ +/g, ' ').trim()].slice(0, 12).join('').trim();
       const heSample = only(/[^\u0590-\u05FF ]/g) || 'אבג';
       const enSample = only(/[^A-Za-z ]/g) || 'Abc';
+      const ruSample = only(/[^\u0400-\u04FF ]/g) || 'Абв', arSample = only(/[^\u0600-\u06FF ]/g) || 'أبجد';
+      const sample = (f, sc) => (sc === 'ru' ? ruSample : sc === 'ar' ? arSample : f.en ? enSample : heSample);
       const clean = EE.cleanText(o.text);
       for (const b of [...E.fontChips.querySelectorAll('.dhe-chip'), ...E.moreGrid.querySelectorAll('.dhe-chip')]) {
         const f = FONTS.find(x => x.id === b.dataset.font);
@@ -1419,8 +1455,9 @@
         b.classList.toggle('loading', !loaded);
         b.setAttribute('aria-pressed', String(o.font === f.id));
         // the compact grid has room for about nine letters: whole words first
-        const full = f.en ? enSample : heSample;
-        b.querySelector('.sample').textContent = E.moreGrid.contains(b) && full.length > 9 ? (full.slice(0, 10).replace(/ \S*$/, '').slice(0, 9)) : full;
+        const inGrid = E.moreGrid.contains(b);
+        const full = sample(f, inGrid ? moreTab : stripScript);
+        b.querySelector('.sample').textContent = inGrid && full.length > 9 ? (full.slice(0, 10).replace(/ \S*$/, '').slice(0, 9)) : full;
         b.querySelector('.name').textContent = miss ? f.label + ' · חסרות אותיות' : f.label;
         b.title = miss ? 'בגופן הזה חסרות חלק מהאותיות שכתבתם' : f.label;
       }
@@ -1771,6 +1808,27 @@
       if (commit !== false) pushHistory();
     }
 
+    // Typing Russian or Arabic in a font that has no such letters: move to one
+    // that does, and back to the earlier font when the text is changed back.
+    const fontBefore = new Map();
+    function fitFontToScript(o) {
+      const sc = scriptOf(o.text), f = FONTS.find(x => x.id === o.font) || {};
+      let to = null;
+      if (sc && !f[sc]) to = SCRIPT_FONT[sc];
+      else if (!sc && fontBefore.has(o.id) && o.text.trim()) to = fontBefore.get(o.id);
+      if (!to || to === o.font) return;
+      if (!EE.hasFont(to)) {
+        ensureFont(to).then(() => {
+          if (!findObj(o.id) || scriptOf(o.text) !== sc) return;
+          fitFontToScript(o); placeObject(o, { select: activeModel() === o }); syncPanel(false); afterChange(true);
+        }).catch(() => toast('לא הצלחתי לטעון את הגופן. נסו שוב.'));
+        return;
+      }
+      if (sc) { if (!fontBefore.has(o.id)) fontBefore.set(o.id, o.font); } else fontBefore.delete(o.id);
+      o.font = to;
+      if (editingId === o.id) E.editTa.style.fontFamily = `"dh-${to}", system-ui, sans-serif`;
+    }
+
     function onEditInput() {
       const o = editingId && findObj(editingId);
       if (!o) { endEdit(false); return; }
@@ -1779,6 +1837,7 @@
       if (v !== t.value) { const pos = Math.min(t.selectionStart, v.length); t.value = v; t.setSelectionRange(pos, pos); }
       if (note) toast(note);
       o.text = v;
+      fitFontToScript(o);
       const { shrunk } = placeObject(o, { select: true });
       if (shrunk) toast('הטקסט הוקטן כדי להיכנס לאזור החריטה');
       fitEditBox();

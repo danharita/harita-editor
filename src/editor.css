@@ -122,8 +122,8 @@
 .dhe .dhe-more-btn { width: 100%; }
 .dhe .dhe-more { display: grid; gap: 6px; }
 .dhe .dhe-more[hidden] { display: none; }
-.dhe .dhe-more-tabs { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; }
-.dhe .dhe-more-tabs button { min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); font-weight: 600; font-size: 14.5px; cursor: pointer; }
+.dhe .dhe-more-tabs { display: grid; grid-template-columns: 1.25fr 1.25fr 1fr 1fr auto; gap: 5px; }
+.dhe .dhe-more-tabs button { min-height: 36px; padding: 0 6px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); font-weight: 600; font-size: 14.5px; cursor: pointer; }
 .dhe .dhe-more-tabs button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .dhe .dhe-more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 5px; max-height: 320px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .dhe .dhe-more-grid .dhe-chip { width: auto; min-width: 0; min-height: 40px; padding: 2px 4px; align-content: center; border-radius: 8px; }
@@ -149,7 +149,7 @@
 .dhe .dhe-sym-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; margin-bottom: 6px; }
 .dhe .dhe-sym-tabs button { min-height: 34px; padding: 0 1px; font-size: 13.5px; }
 /* the way out of a picker: filled, so it is found at a glance */
-.dhe .dhe-more-tabs button[data-close] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.dhe .dhe-more-tabs button[data-close] { padding: 0 12px; background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
 .dhe .dhe-more-tabs button[data-close]::before { content: '✕'; margin-inline-end: 7px; font-size: .9em; }
 .dhe .dhe-sym-tabs button[data-close] { grid-column: span 2; }
 .dhe .dhe-symbols { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 5px; }
