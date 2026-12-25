@@ -581,7 +581,9 @@
     const guides = (o.zones && o.zones.length > 1)
       ? o.zones.map(z => [[z.x, z.y], [z.x + z.w, z.y], [z.x + z.w, z.y + z.h], [z.x, z.y + z.h]])
       : [areaOutline(area)];
-    const all = polys.slice().concat(marks);
+    // opt.lines: [[points, closed]] - drawn as they are, on layer LINES
+    const lines = o.lines || [];
+    const all = polys.slice().concat(marks, lines.map(l => l[0]));
     if (o.guide) for (const g of guides) all.push(g);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const p of all) for (const [x, y] of p) {
@@ -602,16 +604,17 @@
     w(0, 'TABLE'); w(2, 'LTYPE'); w(70, 1);
     w(0, 'LTYPE'); w(2, 'CONTINUOUS'); w(70, 0); w(3, 'Solid line'); w(72, 65); w(73, 0); w(40, f(0));
     w(0, 'ENDTAB');
-    w(0, 'TABLE'); w(2, 'LAYER'); w(70, 1 + (o.guide ? 1 : 0) + (marks.length ? 1 : 0));
+    w(0, 'TABLE'); w(2, 'LAYER'); w(70, 1 + (o.guide ? 1 : 0) + (marks.length ? 1 : 0) + (lines.length ? 1 : 0));
     w(0, 'LAYER'); w(2, 'ENGRAVE'); w(70, 0); w(62, 7); w(6, 'CONTINUOUS');
     if (o.guide) { w(0, 'LAYER'); w(2, 'GUIDE'); w(70, 0); w(62, 1); w(6, 'CONTINUOUS'); }
     if (marks.length) { w(0, 'LAYER'); w(2, 'LOGO'); w(70, 0); w(62, 5); w(6, 'CONTINUOUS'); }
+    if (lines.length) { w(0, 'LAYER'); w(2, 'LINES'); w(70, 0); w(62, 3); w(6, 'CONTINUOUS'); }
     w(0, 'ENDTAB');
     w(0, 'ENDSEC');
 
-    const poly = (pts, layer, color) => {
+    const poly = (pts, layer, color, open) => {
       w(0, 'POLYLINE'); w(8, layer); w(62, color); w(66, 1);
-      w(10, f(0)); w(20, f(0)); w(30, f(0)); w(70, 1);
+      w(10, f(0)); w(20, f(0)); w(30, f(0)); w(70, open ? 0 : 1);
       for (const [x, y] of pts) {
         w(0, 'VERTEX'); w(8, layer); w(10, f(tx(x))); w(20, f(ty(y))); w(30, f(0));
       }
@@ -620,6 +623,7 @@
 
     w(0, 'SECTION'); w(2, 'ENTITIES');
     for (const p of polys) poly(p, 'ENGRAVE', 7);
+    for (const l of lines) poly(l[0], 'LINES', 3, !l[1]);
     if (o.guide) for (const g of guides) poly(g, 'GUIDE', 1);
     for (const m of marks) poly(m, 'LOGO', 5);
     w(0, 'ENDSEC');
@@ -645,7 +649,7 @@
     }
     return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${area.w}mm" height="${area.h}mm" viewBox="0 0 ${area.w} ${area.h}">
-  <g id="ENGRAVE"><path d="${d}" fill="#000000" fill-rule="evenodd"/></g>${guide}
+  <g id="ENGRAVE"><path d="${d}" fill="#000000" fill-rule="evenodd"/></g>${(o.lines || []).length ? `\n  <g id="LINES"><path d="${o.lines.map(l => 'M' + l[0].map(q => q[0].toFixed(4) + ' ' + q[1].toFixed(4)).join('L') + (l[1] ? 'Z' : '')).join('')}" fill="none" stroke="#00a000" stroke-width="0.1"/></g>` : ''}${guide}
 </svg>
 `;
   }

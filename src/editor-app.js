@@ -682,8 +682,9 @@
     </div>
   </section>
   <section class="dhe-panel" data-el="panelImg" hidden>
-    ${studio ? `<div class="dhe-ai"><button class="dhe-btn primary" data-ai="photo" type="button">תמונה לאיור · AI</button><button class="dhe-btn primary" data-ai="logo" type="button">ניקוי לוגו · AI</button><button class="dhe-btn" data-el="aiBack" type="button" hidden>חזרה למקור</button></div>
-    <div class="dhe-ink"><label>דק<input type="range" min="0" max="100" step="2" value="50" data-el="inkDark" aria-label="עובי הקווים">עבה</label><label><input type="checkbox" data-el="inkInv">היפוך</label></div>` : `<h2>הלוגו / התמונה שלכם</h2>
+    ${studio ? `<div class="dhe-ai" data-el="aiRow"><button class="dhe-btn primary" data-ai="photo" type="button">תמונה לאיור · AI</button><button class="dhe-btn primary" data-ai="logo" type="button">ניקוי לוגו · AI</button><button class="dhe-btn" data-el="aiBack" type="button" hidden>חזרה למקור</button></div>
+    <div class="dhe-dim"><label>רוחב<input data-el="dimW" inputmode="decimal" autocomplete="off" aria-label="רוחב הקובץ בסנטימטרים"></label><label>גובה<input data-el="dimH" inputmode="decimal" autocomplete="off" aria-label="גובה הקובץ בסנטימטרים">ס"מ</label><label data-el="fillRow" hidden title="בלי מילוי: רק הקווים, בדיוק כמו בקובץ"><input type="checkbox" data-el="vecFill">מילוי</label></div>
+    <div class="dhe-ink" data-el="inkRow"><label>דק<input type="range" min="0" max="100" step="2" value="50" data-el="inkDark" aria-label="עובי הקווים">עבה</label><label><input type="checkbox" data-el="inkInv">היפוך</label></div>` : `<h2>הלוגו / התמונה שלכם</h2>
     <p class="dhe-hint">המעצב שלנו יכין את הקובץ לחריטה ויאשר אותו איתכם לפני הביצוע. כאן קובעים את הגודל והמיקום.</p>`}
   </section>
   <div class="dhe-issues" data-el="issues" hidden aria-live="polite"></div>
@@ -825,7 +826,10 @@
     }
 
     // Studio: the picture is traced, and what shows is exactly what is engraved.
+    // A DXF drawing (u.vec) needs no tracing: `f` closed shapes for filling,
+    // `l` what stays a line then, `a` every outline as a line. Width 1, centred.
     function traceOf(o, u) {
+      if (u.vec) return o.fill ? { polys: u.vec.f, lines: u.vec.l } : { polys: [], lines: u.vec.a };
       if (!u.t) u.t = window.DHTrace.grey(u.disp);
       const inv = o.inv == null ? u.t.darkBg : o.inv, lv = Math.min(248, Math.max(8, u.t.otsu + ((o.dark == null ? 50 : o.dark) - 50) * 2.2 * (inv ? -1 : 1)));
       const key = Math.round(lv) + (inv ? 'i' : '');
@@ -840,9 +844,23 @@
         const g = c.getContext('2d');
         g.setTransform(W, 0, 0, W, W / 2, c.height / 2); g.fillStyle = color;
         g.fill(new Path2D(EE.polysToPathD(t.polys, 6)), 'evenodd');
-        t.ink[color] = c;
+        t.ink = { [color]: c };          // only the shade in use is kept
       }
       return t.ink[color];
+    }
+
+    const linePath = (lines, d) => lines.map(([p, shut]) => 'M' + p.map(q => q[0].toFixed(d) + ' ' + q[1].toFixed(d)).join('L') + (shut ? 'Z' : '')).join('');
+    function drawVec(g, o, u, color, w, px) {        // g is in mm, centred on the drawing; px = one screen pixel in mm
+      const t = traceOf(o, u), key = o.fill ? 'pf' : 'pl';
+      if (!u[key]) u[key] = [new Path2D(EE.polysToPathD(t.polys, 6)), new Path2D(linePath(t.lines, 6))];
+      g.save(); g.scale(w, w); g.fillStyle = g.strokeStyle = color; g.setLineDash([]); g.lineJoin = 'round';
+      if (t.polys.length) g.fill(u[key][0], 'evenodd');
+      if (t.lines.length) { g.lineWidth = 1.4 * px / w; g.stroke(u[key][1]); }
+      g.restore();
+    }
+    function registerVec(id, d, persist) {
+      UPLOADS.set(id, { id, name: d.name, type: 'dxf', vec: d.vec, w: d.w, h: d.h, ink: {} });
+      if (persist) try { localStorage.setItem(UPL_KEY + id, JSON.stringify(d)); } catch (e) { /* too big: until the page is closed */ }
     }
 
     async function registerUpload(id, name, type, blob, persist) {
@@ -865,6 +883,7 @@
       if (UPLOADS.has(id)) return true;
       try {
         const raw = JSON.parse(localStorage.getItem(UPL_KEY + id) || 'null');
+        if (raw && raw.vec) { registerVec(id, raw, false); return true; }
         if (!raw || !raw.data) return false;
         const blob = await (await fetch(raw.data)).blob();
         await registerUpload(id, raw.name, blob.type || 'image/jpeg', blob, false);
@@ -899,10 +918,11 @@
         // look). Its width IS widthMm, so the size/scale logic is the same as
         // for symbols.
         const u = UPLOADS.get(o.upl);
-        const ink = u ? (studio ? tracedCanvas(o, u, s.engrave.color) : inkCanvas(u, s.engrave.color)) : null, op = s.engrave.opacity;
+        const ink = u && !u.vec ? (studio ? tracedCanvas(o, u, s.engrave.color) : inkCanvas(u, s.engrave.color)) : null, op = s.engrave.opacity;
         fo = new fabric.Rect(Object.assign({}, CTRL, { width: o.widthMm, height: o.widthMm * o.aspect, fill: 'rgba(0,0,0,0)', left: o.cx, top: o.cy }));
         fo._render = function (ctx) {
           const w = this.width, h = this.height;
+          if (u && u.vec) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * op; drawVec(ctx, o, u, s.engrave.color, w, 1 / (k * (this.scaleX || 1))); ctx.globalAlpha = ga; }
           if (ink) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * op; ctx.drawImage(ink, -w / 2, -h / 2, w, h); ctx.globalAlpha = ga; }
           ctx.lineWidth = 1 / Math.max(k, 0.01); ctx.setLineDash([3 / k, 2 / k]); ctx.strokeStyle = 'rgba(143,111,51,0.55)';
           ctx.strokeRect(-w / 2, -h / 2, w, h); ctx.setLineDash([]);
@@ -978,7 +998,7 @@
       let sMin = 0.05;
       if (o && o.type === 'text') sMin = 2 / o.sizeMm;
       if (o && o.type === 'symbol') sMin = 3 / o.widthMm;
-      if (o && o.type === 'image') sMin = 5 / o.widthMm;
+      if (o && o.type === 'image') sMin = Math.min(1, 5 / o.widthMm);
       return Math.max(sMin, arcOf(fo) ? Math.min(6, sc) : Math.min(sMax, sc));
     }
     function commitScale(fo) {
@@ -1023,7 +1043,7 @@
       const before = o[key];
       if (o.type === 'text' && o.prefSizeMm && o.sizeMm < o.prefSizeMm) o.sizeMm = o.prefSizeMm;
       let fo = buildFabric(o);
-      if (!fo.dhEmpty && !o.arc && (fo.width > A.w || fo.height > A.h)) {
+      if (!fo.dhEmpty && !o.arc && (fo.width > A.w + 0.02 || fo.height > A.h + 0.02)) {
         o[key] = round2(o[key] * Math.min(A.w / fo.width, A.h / fo.height) * 0.97);
         fo = buildFabric(o);
       }
@@ -1315,7 +1335,7 @@
         const empties = desk ? [] : cur().objects.filter(o => o.type === 'text' && !o.text.trim());
         if (desk && !cur().objects.some(o => o.type !== 'text' || o.text.trim())) {
           c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = 'rgba(107,100,90,0.75)'; c.font = `${Math.min(17 * px, A.w * 0.075)}px system-ui, sans-serif`;
-          c.fillText('כתבו טקסט, או גררו לכאן לוגו', A.w / 2, A.h / 2);
+          c.fillText('כתבו טקסט, או גררו לכאן לוגו או DXF', A.w / 2, A.h / 2);
         }
         c.setLineDash([5 * px, 4 * px]); c.lineWidth = 1.6 * px; c.strokeStyle = 'rgba(143,111,51,0.85)';
         for (const o of empties) {
@@ -1803,7 +1823,11 @@
     function paintImagePanel() {
       const o = activeModel();
       if (!studio || !o || o.type !== 'image') return;
-      const run = converting.get(o.id), u = UPLOADS.get(o.upl);
+      const run = converting.get(o.id), u = UPLOADS.get(o.upl), vec = !!(u && u.vec);
+      E.aiRow.hidden = vec; E.inkRow.hidden = vec; E.fillRow.hidden = !vec; E.vecFill.checked = !!o.fill;
+      if (document.activeElement !== E.dimW) E.dimW.value = cm2(o.widthMm);
+      if (document.activeElement !== E.dimH) E.dimH.value = cm2(o.widthMm * o.aspect);
+      if (vec) return;
       for (const b of all('[data-ai]')) {
         b.disabled = !!run;
         b.textContent = run && run.kind === b.dataset.ai ? `ממיר… ${Math.round((Date.now() - run.t) / 1000)} שנ'` : b.dataset.ai === 'photo' ? 'תמונה לאיור · AI' : 'ניקוי לוגו · AI';
@@ -1813,8 +1837,51 @@
       if (u) { traceOf(o, u); E.inkInv.checked = o.inv == null ? u.t.darkBg : o.inv; }
     }
 
+    // ---- a DXF drawing, in its true size
+    async function addDxf(file) {
+      const target = replaceObj && findObj(replaceObj.id); replaceObj = null;
+      if (file.size > 40 * 1024 * 1024) { toast('הקובץ גדול מדי (עד 40MB)'); return; }
+      if (!target && imageObjs().length >= 8) { toast('אפשר עד 8 קבצים בעיצוב אחד'); return; }
+      let d;
+      try { d = window.DHDxf.parse(await file.text()); } catch (e) { if (!e.user) console.error('[DHEditor] dxf', e); toast(e.user ? e.message : 'לא הצלחנו לקרוא את קובץ ה-DXF'); return; }
+      const box = L => EE.bbox(L.map(c => c.pts)), n = d.notes, out = [];
+      if (n.text) out.push('טקסט (צריך להמיר אותו לקווים בתוכנה שבה נוצר)');
+      if (n.hatch) out.push('מילוי HATCH');
+      if (n.hidden.length) out.push('שכבות מוסתרות: ' + n.hidden.slice(0, 3).join(', '));
+      if (n.other.length) out.push(n.other.slice(0, 3).join(', '));
+      const left = out.length ? 'לא נטען מהקובץ: ' + out.join(' · ') : '';
+      if (!d.contours.length) { toast(left || 'לא נמצאו קווים בקובץ'); return; }
+      const b = box(d.contours), w = Math.max(b.w, b.h * 0.01, 0.01), h = Math.max(b.h, w * 0.001);
+      const shut = d.contours.filter(c => c.closed && !c.line), f = EE.union(shut.map(c => c.pts), 'evenodd');
+      const norm = p => p.map(q => [+((q[0] - b.cx) / w).toFixed(7), +((q[1] - b.cy) / w).toFixed(7)]), ln = c => [norm(c.pts), c.closed ? 1 : 0];
+      const vec = { f: f.map(norm), l: d.contours.filter(c => !c.closed || c.line).map(ln), a: d.contours.map(ln) };
+      // filled like a logo, unless that would blacken a frame or a cutting line
+      const area = Math.abs(f.reduce((t, p) => t + p.reduce((s, q, i) => { const r = p[(i + 1) % p.length]; return s + q[0] * r[1] - r[0] * q[1]; }, 0) / 2, 0));
+      const fill = f.length > 0 && area < 0.75 * b.w * b.h;
+      // on an empty page the page follows the file: our own files bring their
+      // size along (GUIDE), and a drawing larger than the page enlarges it
+      const g = d.guide.length ? box(d.guide) : null, A0 = surf().areaMm;
+      let at = null;
+      if (!target && ctx.onSize && !cur().objects.some(o => o.type !== 'text' || o.text.trim())) {
+        if (g && d.guide.length === 1 && g.w >= 5 && g.h >= 5) {
+          if (ctx.onSize({ w: g.w, h: g.h, shape: d.guide[0].pts.length > 8 ? 'ellipse' : 'rect' })) { const A = surf().areaMm; at = { cx: A.w / 2 + b.cx - g.cx, cy: A.h / 2 + b.cy - g.cy }; }
+        } else if (b.w > A0.w + 0.02 || b.h > A0.h + 0.02) ctx.onSize({ w: Math.max(A0.w, Math.ceil(b.w - 0.01)), h: Math.max(A0.h, Math.ceil(b.h - 0.01)) });
+      }
+      const id = uid(), name = (file.name || 'DXF').replace(/\.dxf$/i, '');
+      registerVec(id, { name, vec, w, h }, true);
+      let o = target;
+      if (o) { delete o.src; delete o.dark; delete o.inv; } else { o = { id: uid(), type: 'image', ...(at || freeSpot()) }; cur().objects.push(o); }
+      Object.assign(o, { upl: id, name, aspect: h / w, widthMm: w, fill });
+      const { shrunk } = placeObject(o, { select: true });
+      syncPanel(true); afterChange(true); pruneUploads();
+      const size = `${cm2(b.w)}×${cm2(b.h)} ס"מ`;
+      toast((shrunk ? `הקובץ הוקטן כדי להיכנס לאזור. הגודל המקורי ${size}.` : `נטען בגודל המקורי, ${size}.`) + (d.units ? '' : ' בקובץ לא רשומות יחידות, הנחתי מ"מ.') + (left ? ' ' + left : ''), left || !d.units || shrunk ? 7000 : 0);
+    }
+    const addFile = async file => (file && studio && (/\.dxf$/i.test(file.name || '') || /dxf/i.test(file.type || '')) ? addDxf(file) : addImageFile(file));
+
     async function addImageFile(file) {
       if (!file) return;
+      if (/\.dwg$/i.test(file.name || '')) { toast('קובץ DWG צריך לשמור כ-DXF לפני הטעינה'); return; }
       if (!/^image\//.test(file.type || '') && !/\.(png|jpe?g|webp|gif)$/i.test(file.name || '')) { toast('אפשר להעלות קובץ תמונה בלבד (JPG או PNG)'); return; }
       if (file.size > 25 * 1024 * 1024) { toast('הקובץ גדול מדי (עד 25MB)'); return; }
       const target = replaceObj; replaceObj = null;
@@ -1837,7 +1904,7 @@
       const s = surf(), spot = freeSpot(), A = zoneAt(spot.cx, spot.cy, s), aspect = u.h / u.w;
       let o = target && findObj(target.id);
       if (o) {
-        o.upl = u.id; o.aspect = aspect; o.name = u.name; delete o.src; delete o.dark; delete o.inv;
+        o.upl = u.id; o.aspect = aspect; o.name = u.name; delete o.src; delete o.dark; delete o.inv; delete o.fill;
       } else {
         const widthMm = round2(Math.min(A.w * 0.6, (A.h * 0.7) / aspect));
         o = { id: uid(), type: 'image', upl: u.id, name: u.name, aspect, widthMm, ...spot };
@@ -2241,7 +2308,7 @@
       return [...r].map(n => abc[n % abc.length]).join('');
     }
 
-    function previewBlob(s, polys, objs) {
+    function previewBlob(s, polys, objs, lines) {
       const img = s.img.el;
       const c = document.createElement('canvas');
       c.width = s.img.w; c.height = s.img.h;
@@ -2253,6 +2320,7 @@
       g.globalAlpha = s.engrave.opacity;
       g.fillStyle = s.engrave.color;
       if (polys.length) g.fill(new Path2D(EE.polysToPathD(polys, 3)), 'evenodd');
+      if (lines && lines.length) { g.strokeStyle = s.engrave.color; g.lineWidth = Math.max(0.15, 2 / kk); g.lineJoin = 'round'; g.stroke(new Path2D(linePath(lines, 3))); }
       for (const o of (objs || [])) {
         const u = o.type === 'image' && UPLOADS.get(o.upl);
         if (!u) continue;
@@ -2266,13 +2334,16 @@
     // vectors yet (stage 1) — it is in `objs` for the preview/JSON only.
     function surfacePolys(s) {
       const objs = state.surfaces[s.key].objects.filter(o => o.type !== 'text' || o.text.trim());
-      const all = [];
+      const all = [], lines = [];
       for (const o of objs) {
         if (o.type !== 'image') { all.push(...EE.translate(layoutFor(o).polys, o.cx, o.cy)); continue; }
         const u = studio && UPLOADS.get(o.upl);
-        if (u) for (const p of traceOf(o, u).polys) all.push(p.map(q => [q[0] * o.widthMm + o.cx, q[1] * o.widthMm + o.cy]));
+        if (!u) continue;
+        const t = traceOf(o, u), mm = p => p.map(q => [q[0] * o.widthMm + o.cx, q[1] * o.widthMm + o.cy]);
+        for (const p of t.polys) all.push(mm(p));
+        for (const l of t.lines || []) lines.push([mm(l[0]), l[1]]);
       }
-      return { objs, polys: EE.union(all, 'nonzero') };
+      return { objs, polys: EE.union(all, 'nonzero'), lines };
     }
 
     async function buildFiles(id) {
@@ -2281,7 +2352,7 @@
       const files = [];
       const design = { schema: 1, designId: id, productId: bridge.productId, page: location.href.split('#')[0], createdAt: new Date().toISOString(), editor: VERSION, dxfOrigin: origin, surfaces: [] };
       for (const s of inUse()) {
-        const { objs, polys } = surfacePolys(s);
+        const { objs, polys, lines } = surfacePolys(s);
         if (!objs.length) continue;
         const area = { w: s.areaMm.w, h: s.areaMm.h, shape: s.area.shape };
         // where the customer's image goes: a frame on its own LOGO layer
@@ -2290,13 +2361,13 @@
           return { x0: o.cx - w / 2, y0: o.cy - h / 2, x1: o.cx + w / 2, y1: o.cy + h / 2 };
         });
         const zones = s.zonesMm || null;
-        files.push({ name: `${id}_${s.fileLabel}.dxf`, data: EE.toDXF(polys, area, { origin, guide, marks, zones }) });
-        files.push({ name: `${id}_${s.fileLabel}.svg`, data: EE.toSVG(polys, area, { guide, marks, zones }) });
-        files.push({ name: `${id}_${s.fileLabel}_preview.jpg`, data: await previewBlob(s, polys, studio ? [] : objs) });
+        files.push({ name: `${id}_${s.fileLabel}.dxf`, data: EE.toDXF(polys, area, { origin, guide, marks, zones, lines }) });
+        files.push({ name: `${id}_${s.fileLabel}.svg`, data: EE.toSVG(polys, area, { guide, marks, zones, lines }) });
+        files.push({ name: `${id}_${s.fileLabel}_preview.jpg`, data: await previewBlob(s, polys, studio ? [] : objs, lines) });
         const imgFiles = {};
         for (const o of objs) {
           const u = o.type === 'image' && UPLOADS.get(o.upl);
-          if (!u || imgFiles[o.id]) continue;
+          if (!u || u.vec || imgFiles[o.id]) continue;
           const ext = /png/.test(u.type) ? 'png' : 'jpg';
           imgFiles[o.id] = `${id}_${s.fileLabel}_logo.${ext}`;
           files.push({ name: imgFiles[o.id], data: u.blob });
@@ -2353,8 +2424,9 @@
       endEdit();
       const s = surf(), old = s.areaMm, n = studioSurface(spec);
       let ex = 0, ey = 0;                 // how far the design reaches from the centre
-      for (const [x, y] of surfacePolys(s).polys.flat()) { ex = Math.max(ex, Math.abs(x - old.w / 2)); ey = Math.max(ey, Math.abs(y - old.h / 2)); }
-      const f = Math.min(1, ex ? n.areaMm.w * 0.48 / ex : 1, ey ? n.areaMm.h * 0.48 / ey : 1);
+      const was = surfacePolys(s);
+      for (const [x, y] of was.polys.concat(was.lines.map(l => l[0])).flat()) { ex = Math.max(ex, Math.abs(x - old.w / 2)); ey = Math.max(ey, Math.abs(y - old.h / 2)); }
+      const f = Math.min(ex > n.areaMm.w / 2 + 0.02 ? n.areaMm.w * 0.48 / ex : 1, ey > n.areaMm.h / 2 + 0.02 ? n.areaMm.h * 0.48 / ey : 1);
       for (const o of cur().objects) {
         o.cx = n.areaMm.w / 2 + (o.cx - old.w / 2) * f;
         o.cy = n.areaMm.h / 2 + (o.cy - old.h / 2) * f;
@@ -2479,11 +2551,11 @@
     // ------------------------------------------------------------ toast
 
     let toastTimer = null;
-    function toast(msg) {
+    function toast(msg, ms) {
       E.toast.textContent = msg;
       E.toast.classList.add('show');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => E.toast.classList.remove('show'), 3200);
+      toastTimer = setTimeout(() => E.toast.classList.remove('show'), ms || 3200);
     }
 
     // ----------------------------------------------------------- wiring
@@ -2593,11 +2665,17 @@
       }
       if (studio) {
         const pick = o => { replaceObj = o; E.imgFile.value = ''; E.imgFile.click(); };
-        E.btnAddImg.hidden = false; E.btnAddImg.textContent = '+ לוגו / תמונה';
+        E.btnAddImg.hidden = false; E.btnAddImg.textContent = desk ? '+ לוגו / תמונה / DXF' : '+ לוגו / DXF';
         E.btnAddImg.addEventListener('click', () => pick(null));
         E.iReplace.addEventListener('click', () => pick(activeModel()));
-        E.imgFile.setAttribute('accept', 'image/*');
-        E.imgFile.addEventListener('change', () => addImageFile(E.imgFile.files && E.imgFile.files[0]));
+        E.imgFile.setAttribute('accept', 'image/*,.dxf');
+        E.vecFill.addEventListener('change', () => { const o = activeModel(); if (!o || o.type !== 'image') return; o.fill = E.vecFill.checked; placeObject(o, { select: true }); afterChange(true); });
+        for (const [el, tall] of [[E.dimW, false], [E.dimH, true]]) {
+          const go = () => { const v = parseFloat(el.value.replace(',', '.')) * 10, o = activeModel(); if (!(v >= 0.5) || !o || o.type !== 'image') return; const w = tall ? v / o.aspect : v; if (Math.abs(w - o.widthMm) < 0.004) return; o.widthMm = w; if (placeObject(o, { select: true }).shrunk) toast('זה הגודל הגדול ביותר שנכנס לאזור'); paintImagePanel(); afterChange(true); };
+          el.addEventListener('change', () => { go(); }); el.addEventListener('blur', paintImagePanel); el.addEventListener('focus', () => el.select());
+          el.addEventListener('keydown', e => { if (e.key === 'Enter') el.blur(); });
+        }
+        E.imgFile.addEventListener('change', () => addFile(E.imgFile.files && E.imgFile.files[0]));
         for (const b of all('[data-ai]')) b.addEventListener('click', () => convertImage(b.dataset.ai));
         for (const b of all('[data-fit]')) b.addEventListener('click', () => setArc({ fit: b.dataset.fit }));
         for (const b of all('[data-arc]')) b.addEventListener('click', () => setArc({ side: b.dataset.arc }));
@@ -2621,7 +2699,7 @@
         const typing = e => /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '') && e.target.type !== 'range' && e.target.type !== 'checkbox';
         const busy = () => root.offsetParent === null;
         document.addEventListener('dragover', e => e.preventDefault());
-        document.addEventListener('drop', e => { e.preventDefault(); const f = [...((e.dataTransfer && e.dataTransfer.files) || [])]; if (f.length && !busy()) { replaceObj = null; addImageFile(f[0]); } });
+        document.addEventListener('drop', e => { e.preventDefault(); const f = [...((e.dataTransfer && e.dataTransfer.files) || [])]; if (f.length && !busy()) (async () => { for (const x of f.slice(0, 8)) { replaceObj = null; await addFile(x); } })(); });
         document.addEventListener('paste', e => { const f = [...((e.clipboardData && e.clipboardData.files) || [])].find(x => /^image\//.test(x.type)); if (f && !busy()) { e.preventDefault(); replaceObj = null; addImageFile(f); } });
         const ARROWS = { ArrowRight: 'right', ArrowLeft: 'left', ArrowUp: 'up', ArrowDown: 'down' };
         document.addEventListener('keydown', e => {
@@ -2721,6 +2799,12 @@
     const api = {
       start,
       resizeArea,
+      // studio: another engraving shade, nothing else changes
+      setTone(t) {
+        surf().engrave = toneOf(t);
+        const on = activeModel();
+        for (const o of cur().objects) placeObject(o, { select: o === on });
+      },
       isSaved,
       hasContent: () => allObjects().some(o => o.type !== 'text' || o.text.trim()),
       // "עצבו בשבילי": the text, font and symbols stay in the regular fields.
@@ -2778,9 +2862,16 @@
     const aw = P.at.w * W, ah = aw * spec.h / spec.w;
     return Object.assign(base, {
       area: { xPct: (P.at.cx * W - aw / 2) / W * 100, yPct: (P.at.cy * H - ah / 2) / H * 100, wPct: aw / W * 100, hPct: ah / H * 100, shape: base.area.shape },
-      engrave: spec.photo.light ? { color: '#f4f4f2', opacity: 0.92, blend: 'source-over' } : { color: '#2b2116', opacity: 0.86, blend: 'multiply' },
+      engrave: toneOf(spec.photo.tone),
       img: { el: P.el, url: P.url, w: W, h: H },
     });
+  }
+
+  // Engraving shade on a product photo, 0 (dark burn) to 100 (light).
+  function toneOf(t) {
+    t = Math.min(100, Math.max(0, +t || 0)) / 100;
+    const A = [43, 33, 22], B = [244, 244, 242];
+    return { color: '#' + A.map((a, i) => Math.round(a + (B[i] - a) * t).toString(16).padStart(2, '0')).join(''), opacity: 0.86 + 0.06 * t, blend: t ? 'source-over' : 'multiply' };
   }
 
   // The studio's surface: a plain white area of the given size, no product.
@@ -3034,7 +3125,7 @@
       try {
         if (/"symbol":"[a-z]_/.test(localStorage.getItem('dh-editor-v1:' + bridge.productId) || '')) await ensureIcons();
       } catch (e) { /* the draft is then ignored */ }
-      const editor = createEditor({ SURFACES, bridge, test: !!ctx.test, root, onClose: close, studioName: ctx.studioName, convert: ctx.convert, onNew: ctx.onNew });
+      const editor = createEditor({ SURFACES, bridge, test: !!ctx.test, root, onClose: close, studioName: ctx.studioName, convert: ctx.convert, onNew: ctx.onNew, onSize: ctx.onSize });
       session.editor = editor;
       await editor.start();
       window.__dhe = editor.debug;

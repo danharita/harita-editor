@@ -229,6 +229,12 @@
 .dhe .dhe-arc label { display: inline-flex; gap: 5px; align-items: center; margin: 0; font-size: 13.5px; font-weight: 400; color: var(--muted); }
 .dhe .dhe-arc input { width: 54px; min-height: 34px; border: 1px solid var(--line); border-radius: 8px; padding: 0 4px; text-align: center; font-size: 15px; background: var(--surface); }
 .dhe .dhe-arc small { flex-basis: 100%; font-size: 12.5px; color: var(--muted); }
+/* studio: exact size of a picture or a DXF drawing */
+.dhe .dhe-dim { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.dhe .dhe-dim label { display: inline-flex; gap: 5px; align-items: center; margin: 0; font-size: 13.5px; font-weight: 400; color: var(--muted); }
+.dhe .dhe-dim input[inputmode] { width: 58px; min-height: 34px; border: 1px solid var(--line); border-radius: 8px; padding: 0 4px; text-align: center; font-size: 15px; background: var(--surface); }
+.dhe .dhe-dim input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.dhe .dhe-dim [hidden], .dhe .dhe-ai[hidden], .dhe .dhe-ink[hidden] { display: none; }
 /* studio: the customer's picture */
 .dhe .dhe-ai { display: flex; flex-wrap: wrap; gap: 6px; }
 .dhe .dhe-ai .dhe-btn { flex: 1 1 auto; min-height: 40px; padding: 0 10px; font-size: 14.5px; }
@@ -280,7 +286,7 @@
 .dhe.dhe-desk .dhe-sym-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .dhe.dhe-desk .dhe-symbols { grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; }
 .dhe.dhe-desk .dhe-toolbar { flex-wrap: nowrap; }
-.dhe.dhe-desk .dhe-toolbar .dhe-btn { flex: 1 1 0; }
+.dhe.dhe-desk .dhe-toolbar .dhe-btn { flex: 1 1 auto; padding: 0 6px; font-size: 14.5px; white-space: nowrap; }
 .dhe.dhe-desk .dhe-arc { gap: 6px 8px; }
 .dhe.dhe-desk .dhe-arc > span { flex-wrap: nowrap; gap: 7px; }
 .dhe.dhe-desk .dhe-arc > span[hidden] { display: none; }
