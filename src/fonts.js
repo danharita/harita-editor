@@ -1,5 +1,8 @@
 // The fonts the editor and the AI designer engrave with.
-//   SITE   - the ten fonts of "סוג כתב" on the product pages (label = the exact option text)
+//   SITE   - the ten fonts of "סוג כתב" on the product pages (label = the exact option text).
+//            Since 25.12.2026 all are free/open fonts. The file names in the custom-fonts
+//            repo stayed as they were, because the 2all page template points at them:
+//            see custom-fonts/README.md for what is really inside each file.
 //   GOOGLE - a tested selection from Google Fonts ("עוד גופנים" in the editor)
 // Every Google font here is a fixed-weight TTF at a pinned version, checked with
 // the engine: all letters, digits and punctuation exist, and overlapping
@@ -33,7 +36,6 @@
     ['g_bellefair', 'Bellefair', 'he', 'serif', 'bellefair@0.4.1/400Regular/Bellefair_400Regular.ttf'],
     ['g_noto_rashi_hebrew', 'Noto Rashi Hebrew', 'he', 'serif', 'noto-rashi-hebrew@0.4.2/600SemiBold/NotoRashiHebrew_600SemiBold.ttf'],
     ['g_playpen_sans_hebrew', 'Playpen Sans Hebrew', 'he', 'hand', 'playpen-sans-hebrew@0.4.1/600SemiBold/PlaypenSansHebrew_600SemiBold.ttf'],
-    ['g_gveret_levin', 'Gveret Levin', 'he', 'hand', 'gveret-levin@0.4.0/400Regular/GveretLevin_400Regular.ttf'],
     ['g_amatic_sc', 'Amatic SC', 'he', 'hand', 'amatic-sc@0.4.2/700Bold/AmaticSC_700Bold.ttf'],
     ['g_rubik_bubbles', 'Rubik Bubbles', 'he', 'print', 'rubik-bubbles@0.4.0/400Regular/RubikBubbles_400Regular.ttf', 8],
     ['g_rubik_wet_paint', 'Rubik Wet Paint', 'he', 'print', 'rubik-wet-paint@0.4.0/400Regular/RubikWetPaint_400Regular.ttf', 8],
@@ -82,6 +84,7 @@
   // Offered for a few hours on 24.12.2026 and dropped as too alike. Still
   // loadable, so drafts and designs made with them keep working.
   const DROPPED = [
+    ['g_gveret_levin', 'Gveret Levin', 'he', 'hand', 'gveret-levin@0.4.0/400Regular/GveretLevin_400Regular.ttf'],   // now "גוטמן ברש"
     ['g_solitreo', 'Solitreo', 'he', 'hand', 'solitreo@0.4.0/400Regular/Solitreo_400Regular.ttf'],
     ['g_secular_one', 'Secular One', 'he', 'print', 'secular-one@0.4.1/400Regular/SecularOne_400Regular.ttf'],
     ['g_rubik', 'Rubik', 'he', 'print', 'rubik@0.4.2/600SemiBold/Rubik_600SemiBold.ttf'],
@@ -118,7 +121,7 @@
   // the real name goes into the notes.
   const NEAR = { 'he-print': 'דפוס דוד', 'he-serif': 'גוטמן סתם', 'he-hand': 'כתב יד', 'en-script': 'English 4 (כתב מחובר)', 'en-serif': 'English 1', 'en-print': 'English 1',
     'ru-script': 'English 1', 'ru-serif': 'English 1', 'ru-print': 'English 1', 'ar-serif': 'דפוס דוד', 'ar-hand': 'דפוס דוד', 'ar-print': 'דפוס דוד' };
-  const FONTS = SITE.map(f => Object.assign({ url: SITE_BASE + f.file.split('/').map(encodeURIComponent).join('/') }, f))
+  const FONTS = SITE.map(f => Object.assign({ url: SITE_BASE + f.file.split('/').map(encodeURIComponent).join('/') + '?v=2' }, f))
     .concat(GOOGLE.concat(DROPPED).map(([id, label, lang, kind, file, minMm]) => ({
       id, label, en: lang === 'en', kind, google: true, minMm: minMm || 0, near: NEAR[lang + '-' + kind], url: GOOGLE_BASE + file,
       lang, ru: RUSSIAN.indexOf(id) + 1, ar: ARABIC.indexOf(id) + 1,   // 0 = not for that language, else its place

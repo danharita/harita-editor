@@ -666,7 +666,7 @@
   <section class="dhe-panel" data-el="symPanel" aria-label="בחירת סמל" hidden>
     <div class="dhe-more-tabs dhe-sym-tabs" data-el="symTabs" role="group" aria-label="קטגוריות סמלים"><button type="button" data-close="1">סגירה</button></div>
     <div class="dhe-symbols" data-el="symGrid"></div>
-    <a class="dhe-credits" href="${HERE}credits.html" target="_blank" rel="noopener">סמלים: קרדיטים ורישיון</a>
+    <a class="dhe-credits" href="${HERE}credits.html" target="_blank" rel="noopener">סמלים וגופנים: קרדיטים ורישיון</a>
   </section>
   <section class="dhe-panel" data-el="panelEmpty"><p class="dhe-hint">הקישו על הטקסט שעל המוצר כדי לכתוב ולערוך אותו. גררו בכל מקום על התמונה כדי להזיז, וצבטו בשתי אצבעות כדי לשנות גודל.</p></section>
   <section class="dhe-panel" data-el="panelText" hidden>
