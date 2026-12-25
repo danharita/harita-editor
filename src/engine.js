@@ -258,6 +258,8 @@
     return 0.7 * sizeMm;
   }
 
+  const arcInside = a => (a.fit ? a.fit === 'in' : a.side === 'bottom');
+
   /**
    * Lays out a text box. Returns outlines centred on (0,0) — the layout
    * centre, which stays put while the customer types.
@@ -328,21 +330,40 @@
     const yShift = -(top + bottom) / 2;
 
     let polys = [];
-    // Text round a circle. opts.arc: { d, side, deg } - d is the diameter in mm
-    // of the circle the letters stand on (their base line), exactly; side 'top'
-    // reads along the upper half with the letters pointing out, 'bottom' along
-    // the lower half, upright; deg turns it all clockwise. (0, 0) is the centre
-    // of the circle. Each letter is turned whole, never bent; the spacing is
-    // kept true at half the letter height.
+    // Text round a circle. opts.arc: { d, side, fit, deg } - d is the diameter
+    // of the circle in mm; side 'top' reads along the upper half with the
+    // letters pointing out, 'bottom' along the lower half, upright; deg turns
+    // it all clockwise. (0, 0) is the centre of the circle.
+    // fit 'in': all of the text is inside the circle and touches it.
+    // fit 'out': outside it; at the top the letters stand on the circle by
+    // their base line, at the bottom their highest point touches it.
+    // Left out: 'out' at the top, 'in' at the bottom. Each letter is turned
+    // whole, never bent; the spacing is true at half the letter height.
     if (opts.arc) {
-      const up = opts.arc.side !== 'bottom', half = letterHeight(font, size) / 2, t0 = (opts.arc.deg || 0) * Math.PI / 180;
-      laid.forEach((l, i) => {
-        const R = Math.max(0.5, opts.arc.d / 2 + (up ? -i : i) * lh), Rs = Math.max(0.5, up ? R + half : R - half);
-        for (const part of l.parts) {
-          const a = (part.m - l.width / 2) / Rs, th = (up ? a : -a) + t0, c = Math.cos(th), sn = Math.sin(th), y0 = up ? -R : R;
-          for (const poly of flattenCommands(part.path.commands, TOL)) polys.push(poly.map(([x, y]) => { const X = x - part.m, Y = y + y0; return [X * c - Y * sn, X * sn + Y * c]; }));
+      const up = opts.arc.side !== 'bottom', inside = arcInside(opts.arc), half = letterHeight(font, size) / 2;
+      const t0 = (opts.arc.deg || 0) * Math.PI / 180, want = opts.arc.d / 2, n = laid.length;
+      const flat = laid.map(l => l.parts.map(p => ({ m: p.m, polys: flattenCommands(p.path.commands, TOL) })));
+      const draw = base => {
+        const out = [];
+        laid.forEach((l, i) => {
+          const R = Math.max(0.5, base + (up ? n - 1 - i : i) * lh), Rs = Math.max(0.5, up ? R + half : R - half);
+          for (const part of flat[i]) {
+            const a = (part.m - l.width / 2) / Rs, th = (up ? a : -a) + t0, c = Math.cos(th), sn = Math.sin(th), y0 = up ? -R : R;
+            for (const poly of part.polys) out.push(poly.map(([x, y]) => { const X = x - part.m, Y = y + y0; return [X * c - Y * sn, X * sn + Y * c]; }));
+          }
+        });
+        return out;
+      };
+      let base = want;
+      polys = draw(base);
+      if (inside || !up) {              // move until the ink itself touches the circle
+        for (let k = 0; k < 8; k++) {
+          let edge = inside ? 0 : Infinity;
+          for (const p of polys) for (const [x, y] of p) { const q = Math.hypot(x, y); edge = inside ? Math.max(edge, q) : Math.min(edge, q); }
+          if (!edge || !isFinite(edge) || Math.abs(want - edge) < 0.0005) break;
+          base += want - edge; polys = draw(base);
         }
-      });
+      }
     } else laid.forEach((l, i) => {
       const dx = align === 'center' ? -l.width / 2 : align === 'right' ? maxW / 2 - l.width : -maxW / 2;
       const dy = i * lh + yShift;

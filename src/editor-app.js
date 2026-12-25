@@ -672,7 +672,7 @@
   <section class="dhe-panel dhe-panel-hint" data-el="panelEmpty"><p class="dhe-hint">הקישו על הטקסט שעל המוצר כדי לכתוב ולערוך אותו. גררו בכל מקום על התמונה כדי להזיז, וצבטו בשתי אצבעות כדי לשנות גודל.</p></section>
   <section class="dhe-panel" data-el="panelText" hidden>
     <h2>טקסט</h2>
-    ${studio ? `<div class="dhe-arc" role="group" aria-label="קשת"><div class="dhe-seg"><button type="button" data-arc="">ישר</button><button type="button" data-arc="top" aria-label="קשת למעלה">קשת ⌒</button><button type="button" data-arc="bottom" aria-label="קשת למטה">קשת ⌣</button></div><span data-el="arcSet" hidden><label>קוטר<input data-el="arcD" inputmode="decimal" autocomplete="off" aria-label="קוטר בסנטימטרים">ס"מ</label><label>סיבוב<input data-el="arcDeg" inputmode="decimal" autocomplete="off" aria-label="סיבוב במעלות">°</label></span><small data-el="arcInfo" hidden></small></div>` : ''}
+    ${studio ? `<div class="dhe-arc" role="group" aria-label="קשת"><div class="dhe-seg"><button type="button" data-arc="">ישר</button><button type="button" data-arc="top" aria-label="קשת למעלה">קשת ⌒</button><button type="button" data-arc="bottom" aria-label="קשת למטה">קשת ⌣</button></div><span data-el="arcSet" hidden><span class="dhe-seg" role="group" aria-label="מיקום הכיתוב ביחס לקוטר"><button type="button" data-fit="out">בחוץ</button><button type="button" data-fit="in">בפנים</button></span><label>קוטר<input data-el="arcD" inputmode="decimal" autocomplete="off" aria-label="קוטר בסנטימטרים">ס"מ</label><label>סיבוב<input data-el="arcDeg" inputmode="decimal" autocomplete="off" aria-label="סיבוב במעלות">°</label></span><small data-el="arcInfo" hidden></small></div>` : ''}
     <div class="dhe-fonts" data-el="fontChips" role="group" aria-label="גופן"></div>
     ${fontScrollBar()}
     <button class="dhe-btn dhe-more-btn" data-el="btnMoreFonts" type="button" aria-expanded="false">עוד גופנים</button>
@@ -766,7 +766,7 @@
       .sort((a, b) => a.cy - b.cy || b.cx - a.cx);
 
     function layoutFor(o) {
-      const key = o.type === 'text' ? `t|${o.text}|${o.font}|${o.sizeMm}|${o.align}|${o.lineSpacing}|${o.arc ? [o.arc.d, o.arc.side, o.arc.deg] : ''}` : `s|${o.symbol}|${o.widthMm}`;
+      const key = o.type === 'text' ? `t|${o.text}|${o.font}|${o.sizeMm}|${o.align}|${o.lineSpacing}|${o.arc ? [o.arc.d, o.arc.side, o.arc.fit, o.arc.deg] : ''}` : `s|${o.symbol}|${o.widthMm}`;
       let lay = layCache.get(key);
       if (!lay) {
         lay = o.type === 'text'
@@ -1150,7 +1150,8 @@
       const fit = avail + (desk ? window.innerHeight / 1e5 : 0);
       if (!avail || fit === lastWidth) return;
       lastWidth = fit;
-      const maxH = Math.max(ctx.studioName ? 180 : 220, (window.innerHeight || 700) * (ctx.studioName ? (desk ? Math.max(0.4, 1 - 262 / (window.innerHeight || 700)) : window.innerWidth >= 900 ? 0.62 : 0.32) : 0.55));
+      // on a computer the product gets all the height left above its one line of buttons
+      const maxH = desk ? Math.max(260, root.clientHeight - 16 - (avail < 640 ? 96 : 50)) : Math.max(ctx.studioName ? 180 : 220, (window.innerHeight || 700) * (ctx.studioName ? (window.innerWidth >= 900 ? 0.62 : 0.32) : 0.55));
       const W = Math.round(Math.min(avail, maxH * s.img.w / s.img.h));
       const H = Math.round(W * s.img.h / s.img.w);
       E.stage.style.width = W + 'px';
@@ -1382,6 +1383,7 @@
     function selectObj(o) { const fo = foMap.get(o.id); if (fo && canvas.getActiveObject() !== fo) { canvas.setActiveObject(fo); canvas.requestRenderAll(); } }
     // ---- text round a circle, by its exact diameter
     const arcText = () => (desk ? deskText() : activeModel());
+    const arcIn = a => (a.fit ? a.fit === 'in' : a.side === 'bottom');
     const cm2 = mm => String(Math.round(mm * 10) / 100);
     function paintArc() {
       if (!studio) return;
@@ -1389,11 +1391,12 @@
       for (const b of all('[data-arc]')) b.setAttribute('aria-pressed', String((a ? a.side : '') === b.dataset.arc));
       E.arcSet.hidden = E.arcInfo.hidden = !a;
       if (!a) return;
+      for (const b of all('[data-fit]')) b.setAttribute('aria-pressed', String((b.dataset.fit === 'in') === arcIn(a)));
       if (document.activeElement !== E.arcD) E.arcD.value = cm2(a.d);
       if (document.activeElement !== E.arcDeg) E.arcDeg.value = String(a.deg || 0);
       let lo = Infinity, hi = 0;
       for (const p of layoutFor(o).polys) for (const [x, y] of p) { const q = Math.hypot(x, y); if (q < lo) lo = q; if (q > hi) hi = q; }
-      E.arcInfo.textContent = 'הקוטר לפי בסיס האותיות.' + (hi ? ` הטקסט בין ${cm2(lo * 2)} ל-${cm2(hi * 2)} ס"מ.` : '');
+      E.arcInfo.textContent = (arcIn(a) ? 'כל הכיתוב בתוך הקוטר ונוגע בו.' : a.side === 'bottom' ? 'הכיתוב מחוץ לקוטר ונוגע בו.' : 'הכיתוב מחוץ לקוטר, לפי בסיס האותיות.') + (hi ? ` הטקסט בין ${cm2(lo * 2)} ל-${cm2(hi * 2)} ס"מ.` : '');
     }
     function setArc(change) {
       const o = arcText();
@@ -1404,7 +1407,7 @@
         o.arc = Object.assign({ d: round2(Math.min(A.w, A.h) * 0.8), side: 'top', deg: 0 }, o.arc, change);
         if (first) {                      // the circle's centre on the centre of the area
           o.cx = A.w / 2; o.cy = A.h / 2;
-          const lay = layoutFor(o), room = Math.min(A.w, A.h) / 2 - lay.letterHeightMm * 1.35;
+          const lay = layoutFor(o), room = Math.min(A.w, A.h) / 2 - (arcIn(o.arc) ? 0 : lay.letterHeightMm * 1.35);
           if (o.text.trim() && room > 5 && o.arc.d / 2 > room) o.arc.d = round2(room * 2);
         }
       }
@@ -2030,7 +2033,7 @@
             const A = s.areaMm, e = s.area.shape === 'ellipse';
             const out = lay.polys.some(p => p.some(([x, y]) => { const X = x + o.cx, Y = y + o.cy; return e ? ((X - A.w / 2) / (A.w / 2)) ** 2 + ((Y - A.h / 2) / (A.h / 2)) ** 2 > 1.0005 : X < -0.01 || Y < -0.01 || X > A.w + 0.01 || Y > A.h + 0.01; }));
             if (out) issues.push({ id: o.id, surf: s.key, msg: `"${short}" חורג מהאזור. הקטינו את הקוטר או את האותיות.` });
-            if (lay.layoutW > Math.PI * (o.arc.d - (o.arc.side === 'bottom' ? lay.letterHeightMm : 0)) * 0.97) issues.push({ id: o.id, surf: s.key, msg: `"${short}" ארוך מדי לקוטר הזה, והאותיות עולות זו על זו.` });
+            if (lay.layoutW > Math.PI * (o.arc.d - (arcIn(o.arc) ? lay.letterHeightMm * (o.arc.side === 'bottom' ? 1 : 2) : 0)) * 0.97) issues.push({ id: o.id, surf: s.key, msg: `"${short}" ארוך מדי לקוטר הזה, והאותיות עולות זו על זו.` });
           }
           if (lay.missing.length) issues.push({ id: o.id, surf: s.key, msg: `${s.label}: בגופן "${fontLabel(o.font)}" אין את התווים ${lay.missing.join(' ')}. בחרו גופן אחר או מחקו אותם.` });
           const need = Math.max(s.minLetterMm, (FONTS.find(f => f.id === o.font) || {}).minMm || 0);
@@ -2596,6 +2599,7 @@
         E.imgFile.setAttribute('accept', 'image/*');
         E.imgFile.addEventListener('change', () => addImageFile(E.imgFile.files && E.imgFile.files[0]));
         for (const b of all('[data-ai]')) b.addEventListener('click', () => convertImage(b.dataset.ai));
+        for (const b of all('[data-fit]')) b.addEventListener('click', () => setArc({ fit: b.dataset.fit }));
         for (const b of all('[data-arc]')) b.addEventListener('click', () => setArc({ side: b.dataset.arc }));
         const num = (el, min, max, key, mul) => {
           const go = () => { const v = parseFloat(el.value.replace(',', '.')); if (v >= min && v <= max) { const q = Math.round(v * mul * 1000) / 1000, o = arcText(); if (o && o.arc && o.arc[key] !== q) setArc({ [key]: q }); } };
@@ -2669,6 +2673,7 @@
       E.moreFonts.hidden = false; E.btnMoreFonts.hidden = true; E.symPanel.hidden = false;
       const tip = document.createElement('p'); tip.className = 'dhe-fine'; tip.textContent = 'סמל אחר מחליף את המסומן. לסמל נוסף: Shift ולחיצה.';
       E.symTabs.after(tip);
+      E.symPanel.append(root.querySelector('.dhe-settings'));
       showSymbols();
     }
 
@@ -2781,7 +2786,7 @@
   // The studio's surface: a plain white area of the given size, no product.
   function studioSurface(spec) {
     if (spec.photo) return studioOnPhoto(spec);
-    const w = spec.w, h = spec.h, m = 0.05 * Math.max(w, h), p = 1400 / (Math.max(w, h) + 2 * m);
+    const w = spec.w, h = spec.h, m = 0.03 * Math.max(w, h), p = 1400 / (Math.max(w, h) + 2 * m);
     const c = document.createElement('canvas');
     c.width = Math.round((w + 2 * m) * p); c.height = Math.round((h + 2 * m) * p);
     const g = c.getContext('2d');
