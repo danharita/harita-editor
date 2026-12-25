@@ -64,6 +64,11 @@
     return fonts[id];
   }
 
+  // Hebrew pairs are used only in fonts made for it, so older designs in the
+  // other fonts keep their exact spacing.
+  const rtlKern = new Set();
+  function useRtlKern(id) { rtlKern.add(id); }
+
   function hasFont(id) { return !!fonts[id]; }
 
   function getFont(id) {
@@ -283,6 +288,16 @@
               parts.push({ path: font.glyphs.get(g.gid).getPath(x + g.dx * k, -g.dy * k, size) });
               x += g.ax * k;
             }
+            continue;
+          }
+          if (r.rtl && rtlKern.has(opts.fontId)) {
+            // our own Hebrew font brings its spacing pairs, stored (right, left)
+            // as in every Hebrew font; r.text is already in drawing order
+            const k = size / font.unitsPerEm, gl = [...r.text].map(c => font.charToGlyph(c));
+            gl.forEach((g, i) => {
+              parts.push({ path: g.getPath(x, 0, size) });
+              x += (g.advanceWidth + (gl[i + 1] ? font.getKerningValue(gl[i + 1], g) : 0)) * k;
+            });
             continue;
           }
           let o = { kerning: !r.rtl, features: { liga: !r.rtl, rlig: !r.rtl } }, path;
@@ -593,7 +608,7 @@
 
   return {
     init, loadFont, hasFont, getFont, layoutText, layoutSymbol, union, translate, scalePolys,
-    bbox, polysToPathD, toDXF, toSVG, parsePathD, flattenCommands, visualRuns, checkChars,
+    useRtlKern, bbox, polysToPathD, toDXF, toSVG, parsePathD, flattenCommands, visualRuns, checkChars,
     cleanText, baseDir, setShaper,
   };
 }));

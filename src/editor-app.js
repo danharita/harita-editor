@@ -249,7 +249,7 @@
         if (!res.ok) throw new Error('font ' + f.label + ' ' + res.status);
         const buf = await res.arrayBuffer();
         if (f.ar) (await ensureShaper()).add(id, buf.slice(0));
-        EE.loadFont(id, buf.slice(0));
+        EE.loadFont(id, buf.slice(0)); if (f.rtlKern) EE.useRtlKern(id);
         try {
           const face = new FontFace('dh-' + id, buf.slice(0));
           await face.load();

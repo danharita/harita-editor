@@ -36,6 +36,7 @@
     ['g_frank_ruhl_libre', 'Frank Ruhl Libre', 'he', 'serif', 'frank-ruhl-libre@0.4.1/700Bold/FrankRuhlLibre_700Bold.ttf'],
     ['g_bellefair', 'Bellefair', 'he', 'serif', 'bellefair@0.4.1/400Regular/Bellefair_400Regular.ttf'],
     ['g_noto_rashi_hebrew', 'Noto Rashi Hebrew', 'he', 'serif', 'noto-rashi-hebrew@0.4.2/600SemiBold/NotoRashiHebrew_600SemiBold.ttf'],
+    ['h_shira', 'Harita Shira', 'he', 'hand', SITE_BASE + 'HaritaShira-Regular.ttf', 5],   // our own, drawn from scratch (custom-fonts/tools)
     ['g_playpen_sans_hebrew', 'Playpen Sans Hebrew', 'he', 'hand', 'playpen-sans-hebrew@0.4.1/600SemiBold/PlaypenSansHebrew_600SemiBold.ttf'],
     ['g_amatic_sc', 'Amatic SC', 'he', 'hand', 'amatic-sc@0.4.2/700Bold/AmaticSC_700Bold.ttf'],
     ['g_rubik_bubbles', 'Rubik Bubbles', 'he', 'print', 'rubik-bubbles@0.4.0/400Regular/RubikBubbles_400Regular.ttf', 8],
@@ -43,6 +44,7 @@
     ['g_rubik_gemstones', 'Rubik Gemstones', 'he', 'print', 'rubik-gemstones@0.4.0/400Regular/RubikGemstones_400Regular.ttf', 8],
     ['g_rubik_marker_hatch', 'Rubik Marker Hatch', 'he', 'print', 'rubik-marker-hatch@0.4.0/400Regular/RubikMarkerHatch_400Regular.ttf', 8],
     ['g_great_vibes', 'Great Vibes', 'en', 'script', 'great-vibes@0.4.1/400Regular/GreatVibes_400Regular.ttf'],
+    ['h_bella', 'Harita Bella', 'en', 'script', SITE_BASE + 'HaritaBella-Regular.ttf', 7],   // our own: Ephesis capitals + Carattere small letters
     ['g_dancing_script', 'Dancing Script', 'en', 'script', 'dancing-script@0.4.2/700Bold/DancingScript_700Bold.ttf'],
     ['g_pacifico', 'Pacifico', 'en', 'script', 'pacifico@0.4.1/400Regular/Pacifico_400Regular.ttf'],
     ['g_lobster', 'Lobster', 'en', 'script', 'lobster@0.4.1/400Regular/Lobster_400Regular.ttf'],
@@ -129,6 +131,7 @@
     .concat(GOOGLE.concat(DROPPED).map(([id, label, lang, kind, file, minMm]) => ({
       id, label, en: lang === 'en', kind, google: true, minMm: minMm || 0, near: NEAR[lang + '-' + kind], url: /^https:/.test(file) ? file : GOOGLE_BASE + file,
       lang, ru: RUSSIAN.indexOf(id) + 1, ar: ARABIC.indexOf(id) + 1,   // 0 = not for that language, else its place
+      rtlKern: id === 'h_shira',
       dropped: DROPPED.some(d => d[0] === id),
     })));
   if (typeof module === 'object' && module.exports) module.exports = FONTS;
