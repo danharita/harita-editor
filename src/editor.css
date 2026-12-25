@@ -3,7 +3,7 @@
   --line: #e0dbd2; --accent: #8f6f33; --accent-ink: #ffffff; --accent-soft: #f2eadb; --brand: #c8a96e;
   --danger: #b3261e; --danger-soft: #fbeae8; --stage: #e7e3dc; --focus: #2f6fd6; --ok: #1e7b3a;
   direction: rtl; text-align: right; color: var(--ink); font-family: inherit; font-size: 16px; line-height: 1.4;
-  display: grid; gap: 12px; margin: 12px 0 20px; padding: 12px; background: var(--ground);
+  display: grid; gap: 9px; margin: 12px 0 20px; padding: 12px; background: var(--ground);
   border: 1px solid var(--line); border-radius: 14px; box-sizing: border-box; width: 100%; max-width: 760px;
 }
 .dhe *, .dhe *::before, .dhe *::after { box-sizing: border-box; }
@@ -40,8 +40,6 @@
 .dhe .dhe-save { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .dhe .dhe-save .dhe-save-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 62px; padding: 16px 20px; font-size: 18px; font-weight: 800; border-radius: 14px; box-shadow: 0 4px 16px rgba(143,111,51,.30); }
 .dhe .dhe-save .dhe-save-btn svg { width: 24px; height: 24px; flex: 0 0 auto; }
-.dhe .dhe-studio-more { display: flex; gap: 8px; margin-top: 10px; }
-.dhe .dhe-studio-more .dhe-btn { flex: 1 1 0; min-width: 0; padding-inline: 8px; }
 .dhe .dhe-save-note { margin: 11px 4px 0; font-size: 13px; line-height: 1.45; color: var(--muted); text-align: center; }
 .dhe .dhe-status { font-size: 14px; color: var(--muted); font-weight: 600; margin-top: 8px; text-align: center; }
 .dhe .dhe-status.ok { color: var(--ok); }
@@ -166,13 +164,12 @@
 
 /* under the product: size and letter height, then edit / delete / move beside
    undo and redo. With a picker open only size and undo stay, on one line. */
-.dhe .dhe-act-row { flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.dhe .dhe-act-row { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
 .dhe .dhe-acts { display: flex; gap: 6px; }
 .dhe .dhe-acts[hidden], .dhe .dhe-acts [hidden] { display: none; }
 .dhe .dhe-act-row .dhe-undo { margin-inline-start: auto; }
 .dhe.dhe-more-open .dhe-acts, .dhe.dhe-sym-open .dhe-acts, .dhe.dhe-more-open .dhe-nudge, .dhe.dhe-sym-open .dhe-nudge, .dhe:not(.dhe-has-sel) .dhe-nudge { display: none; }
 .dhe.dhe-more-open .dhe-act-row, .dhe.dhe-sym-open .dhe-act-row { flex: 0 0 auto; margin-inline-start: auto; }
-.dhe .dhe-stage-wrap > .dhe-nudge { margin-top: 8px; }
 .dhe .dhe-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .dhe .dhe-nudge-label { font-size: 13px; font-weight: 600; color: var(--muted); margin-inline-end: 4px; }
 .dhe .dhe-nudge button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); display: inline-grid;
@@ -192,12 +189,43 @@
   background: var(--ink); color: #fff; border-radius: 12px; padding: 12px 16px; font-weight: 600; font-size: 15px;
   box-shadow: 0 6px 24px rgba(0,0,0,.25); transition: opacity .2s, transform .2s; z-index: 2147483000; opacity: 0; transform: translateY(8px); pointer-events: none; text-align: center; }
 .dhe .dhe-toast.show { opacity: 1; transform: none; }
+/* computer: edit, delete, move and undo share one line, and it is tighter */
+@media (min-width: 601px) {
+  .dhe .dhe-act-row .dhe-btn, .dhe .dhe-nudge button, .dhe .dhe-nudge button.wide { min-height: 38px; height: 38px; }
+  .dhe .dhe-acts .dhe-btn { padding: 0 10px; font-size: 14.5px; gap: 4px; }
+  .dhe .dhe-acts .dhe-btn svg { width: 16px; height: 16px; }
+  .dhe .dhe-acts, .dhe .dhe-nudge, .dhe .dhe-undo { gap: 4px; }
+  .dhe .dhe-nudge { flex-wrap: nowrap; }
+  .dhe .dhe-nudge-label { display: none; }
+  .dhe .dhe-nudge button { width: 34px; }
+  .dhe .dhe-nudge button.wide { padding: 0 8px; font-size: 13.5px; }
+  .dhe .dhe-undo .dhe-btn.icon { width: 34px; }
+  .dhe .dhe-size button { min-height: 44px; }
+  .dhe .dhe-toolbar .dhe-btn { min-height: 40px; }
+  .dhe .dhe-panel { padding: 10px; gap: 8px; }
+  .dhe .dhe-chip { min-height: 48px; padding: 3px 8px; }
+}
+/* the customers' h2 band only repeats what the fonts say */
+.dhe [data-el="panelText"] > h2 { display: none; }
+/* the workshop's own page: everything in one screen, the download always at hand */
+.dhe.dhe-studio { margin: 0; padding: 8px; gap: 7px; max-width: none; }
+.dhe.dhe-studio .dhe-panel-hint { display: none; }
+.dhe.dhe-studio .dhe-readout { min-height: 0; }
+.dhe .dhe-studio-save { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 6px; margin: 0 -8px -8px; padding: 8px; background: var(--ground); border-radius: 0 0 14px 14px; }
+.dhe .dhe-studio-save .dhe-btn { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 0 6px; font-size: 15px; }
+.dhe .dhe-studio-save .dhe-save-btn { flex: 2.4 1 0; width: auto; min-height: 46px; padding: 0 10px; font-size: 16.5px; border-radius: 10px; box-shadow: none; }
+/* on a computer: the product on one side, the tools on the other */
+@media (min-width: 900px) {
+  .dhe.dhe-studio { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: 14px; align-content: start; }
+  .dhe.dhe-studio > * { grid-column: 2; }
+  .dhe.dhe-studio > .dhe-stage-wrap { grid-column: 1; grid-row: 1 / span 6; align-content: start; }
+  .dhe .dhe-studio-save { margin: 0; padding: 8px 0; }
+}
 @media (prefers-reduced-motion: reduce) { .dhe .dhe-toast { transition: none; } }
 /* phones: everything closer, so the fonts are in reach without scrolling far */
 @media (max-width: 600px) {
-  .dhe { gap: 10px; }
+  .dhe { gap: 8px; }
   .dhe .dhe-panel { padding: 10px; gap: 8px; }
-  .dhe [data-el="panelText"] > h2 { display: none; }
   .dhe .dhe-fonts, .dhe .dhe-font-row { gap: 6px; }
   .dhe .dhe-chip { width: 84px; min-height: 44px; padding: 3px 6px; }
   .dhe .dhe-chip .sample { font-size: 16px; }
@@ -219,6 +247,7 @@
   .dhe .dhe-row { gap: 8px; }
   .dhe .dhe-row .dhe-btn { min-height: 42px; padding: 0 12px; font-size: 15px; }
   .dhe .dhe-nudge-toggle { display: inline-flex; }
+  .dhe .dhe-nudge { order: 3; flex: 1 1 100%; justify-content: center; }
   .dhe:not(.dhe-nudge-on) .dhe-nudge { display: none; }
   .dhe.dhe-nudge-on .dhe-nudge-toggle { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 }

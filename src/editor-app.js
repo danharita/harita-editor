@@ -650,13 +650,13 @@
       <button class="dhe-btn danger" data-el="btnDelete" type="button">מחיקה</button>
       <button class="dhe-btn dhe-nudge-toggle" type="button" aria-expanded="false">הזזה</button>
     </span>
+    ${nudgeRow()}
     <span class="dhe-undo">
     <button class="dhe-btn icon" data-el="btnUndo" type="button" aria-label="ביטול" title="ביטול"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l5 5-5 5"/><path d="M20 12H9a5 5 0 0 0 0 10h2"/></svg></button>
     <button class="dhe-btn icon" data-el="btnRedo" type="button" aria-label="חזרה" title="חזרה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7l-5 5 5 5"/><path d="M4 12h11a5 5 0 0 1 0 10h-2"/></svg></button>
     </span>
     </div>
     </div>
-    ${nudgeRow()}
   </div>
   <div class="dhe-toolbar">
     <button class="dhe-btn" data-el="btnAddText" type="button">+ טקסט</button>
@@ -669,7 +669,7 @@
     <div class="dhe-symbols" data-el="symGrid"></div>
     <a class="dhe-credits" href="${HERE}credits.html" target="_blank" rel="noopener">סמלים וגופנים: קרדיטים ורישיון</a>
   </section>
-  <section class="dhe-panel" data-el="panelEmpty"><p class="dhe-hint">הקישו על הטקסט שעל המוצר כדי לכתוב ולערוך אותו. גררו בכל מקום על התמונה כדי להזיז, וצבטו בשתי אצבעות כדי לשנות גודל.</p></section>
+  <section class="dhe-panel dhe-panel-hint" data-el="panelEmpty"><p class="dhe-hint">הקישו על הטקסט שעל המוצר כדי לכתוב ולערוך אותו. גררו בכל מקום על התמונה כדי להזיז, וצבטו בשתי אצבעות כדי לשנות גודל.</p></section>
   <section class="dhe-panel" data-el="panelText" hidden>
     <h2>טקסט</h2>
     <div class="dhe-fonts" data-el="fontChips" role="group" aria-label="גופן"></div>
@@ -686,8 +686,8 @@
   </section>
   <div class="dhe-issues" data-el="issues" hidden aria-live="polite"></div>
   ${studio ? `<div class="dhe-save dhe-studio-save">
-    <button class="dhe-btn primary dhe-save-btn" data-dl="dxf" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg><span>הורד עיצוב (DXF)</span></button>
-    <div class="dhe-studio-more"><button class="dhe-btn" data-dl="jpg" type="button" aria-label="תמונה ללקוח">תמונה</button><button class="dhe-btn" data-dl="svg" type="button">SVG</button><button class="dhe-btn" data-el="btnReset" type="button">עיצוב חדש</button></div>
+    <button class="dhe-btn primary dhe-save-btn" data-dl="dxf" type="button" title="קובץ DXF לחריטה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg><span>הורד עיצוב</span></button>
+    <button class="dhe-btn" data-dl="jpg" type="button" aria-label="תמונה ללקוח">תמונה</button><button class="dhe-btn" data-dl="svg" type="button">SVG</button><button class="dhe-btn" data-el="btnReset" type="button" aria-label="עיצוב חדש">חדש</button>
   </div>` : ''}
   <div class="dhe-save"${studio ? ' hidden style="display:none"' : ''}>
     <button class="dhe-btn primary dhe-save-btn" data-el="btnSave" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg><span>אישור סופי של העיצוב</span></button>
@@ -1117,7 +1117,7 @@
       const avail = E.stageWrap.clientWidth;
       if (!avail || avail === lastWidth) return;
       lastWidth = avail;
-      const maxH = Math.max(220, (window.innerHeight || 700) * 0.55);
+      const maxH = Math.max(ctx.studioName ? 180 : 220, (window.innerHeight || 700) * (ctx.studioName ? (window.innerWidth >= 900 ? 0.62 : 0.32) : 0.55));
       const W = Math.round(Math.min(avail, maxH * s.img.w / s.img.h));
       const H = Math.round(W * s.img.h / s.img.w);
       E.stage.style.width = W + 'px';
@@ -2526,8 +2526,21 @@
   }
 
   // A server surface spec -> a surface-library-shaped object.
+  // The same area on a photo of the customer's own product. photo.at says where
+  // the area sits: cx, cy (centre) and w (width), as parts of the photo.
+  function studioOnPhoto(spec) {
+    const base = studioSurface({ w: spec.w, h: spec.h, shape: spec.shape }), P = spec.photo, W = P.el.width, H = P.el.height;
+    const aw = P.at.w * W, ah = aw * spec.h / spec.w;
+    return Object.assign(base, {
+      area: { xPct: (P.at.cx * W - aw / 2) / W * 100, yPct: (P.at.cy * H - ah / 2) / H * 100, wPct: aw / W * 100, hPct: ah / H * 100, shape: base.area.shape },
+      engrave: spec.photo.light ? { color: '#f4f4f2', opacity: 0.92, blend: 'source-over' } : { color: '#2b2116', opacity: 0.86, blend: 'multiply' },
+      img: { el: P.el, url: P.url, w: W, h: H },
+    });
+  }
+
   // The studio's surface: a plain white area of the given size, no product.
   function studioSurface(spec) {
+    if (spec.photo) return studioOnPhoto(spec);
     const w = spec.w, h = spec.h, m = 0.05 * Math.max(w, h), p = 1400 / (Math.max(w, h) + 2 * m);
     const c = document.createElement('canvas');
     c.width = Math.round((w + 2 * m) * p); c.height = Math.round((h + 2 * m) * p);
@@ -2751,6 +2764,7 @@
     root.className = 'dhe';
     root.setAttribute('dir', 'rtl');
     root.setAttribute('data-dh-editor', VERSION);
+    if (ctx.studio) root.classList.add('dhe-studio');
     root.innerHTML = editorHtml(!!ctx.test, !!ctx.studio);
     const anchor = ctx.anchor || ctx.bar;
     anchor.parentNode.insertBefore(root, anchor.nextSibling);
