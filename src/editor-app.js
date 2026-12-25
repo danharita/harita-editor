@@ -614,9 +614,9 @@
   // to scroll through, and you can drag it to move through them.
   const fontScrollBar = () => '<div class="dhe-fontscroll" data-el="fontScroll" aria-hidden="true"><span class="dhe-fontscroll-thumb" data-el="fontScrollThumb"></span></div>';
 
-  function editorHtml(test) {
+  function editorHtml(test, studio) {
     return `
-  <div class="dhe-head">
+  <div class="dhe-head"${studio ? ' hidden style="display:none"' : ''}>
     <div class="dhe-intro"><strong>מעצבים ישר על המוצר</strong><span>ונחרט בדיוק כמו שעיצבתם, בלי לחכות לסקיצה</span></div>
     ${test ? '<span class="dhe-test">מצב בדיקה</span>' : ''}
     <button class="dhe-btn dhe-forme-btn" data-el="btnForMe" type="button">עצבו בשבילי</button>
@@ -685,20 +685,24 @@
     <p class="dhe-hint">המעצב שלנו יכין את הקובץ לחריטה ויאשר אותו איתכם לפני הביצוע. כאן קובעים את הגודל והמיקום.</p>
   </section>
   <div class="dhe-issues" data-el="issues" hidden aria-live="polite"></div>
-  <div class="dhe-save">
+  ${studio ? `<div class="dhe-save dhe-studio-save">
+    <button class="dhe-btn primary dhe-save-btn" data-dl="dxf" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg><span>הורד עיצוב (DXF)</span></button>
+    <div class="dhe-studio-more"><button class="dhe-btn" data-dl="jpg" type="button" aria-label="תמונה ללקוח">תמונה</button><button class="dhe-btn" data-dl="svg" type="button">SVG</button><button class="dhe-btn" data-el="btnReset" type="button">עיצוב חדש</button></div>
+  </div>` : ''}
+  <div class="dhe-save"${studio ? ' hidden style="display:none"' : ''}>
     <button class="dhe-btn primary dhe-save-btn" data-el="btnSave" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg><span>אישור סופי של העיצוב</span></button>
     <p class="dhe-save-note" data-el="saveNote">בלחיצה על הכפתור אני מאשר/ת שזהו העיצוב הסופי לחריטה — הטקסט, האיות, הגופן והמיקום נכונים, והוא ייחרט בדיוק כפי שהוא נראה כאן, ללא סקיצה נוספת לאישור.</p>
     <div class="dhe-status" data-el="status" aria-live="polite" hidden></div>
     <button class="dhe-link" data-el="btnForMe2" type="button">מעדיפים שנעצב בשבילכם? לחצו כאן</button>
   </div>
-  ${test ? `<details class="dhe-settings">
-    <summary>הגדרות בדיקה</summary>
+  ${test || studio ? `<details class="dhe-settings">
+    <summary>${studio ? 'הגדרות קובץ החריטה' : 'הגדרות בדיקה'}</summary>
     <div class="body">
       <label><input type="radio" name="dhe-origin" data-el="orCenter" value="center" checked> נקודת האפס של ה-DXF במרכז אזור החריטה</label>
       <label><input type="radio" name="dhe-origin" data-el="orCorner" value="corner"> נקודת האפס בפינה השמאלית התחתונה</label>
       <label><input type="checkbox" data-el="guide" checked> קו מתאר של האזור בשכבה נפרדת (GUIDE)</label>
-      <p class="dhe-fine">מצב בדיקה: לקוחות לא רואים את הכפתור. בשמירה יורד קובץ ZIP עם קובצי החריטה, והשדות בהזמנה מתמלאים.</p>
-      <button class="dhe-btn" data-el="btnReset" type="button">התחלה מחדש</button>
+      ${studio ? '' : `<p class="dhe-fine">מצב בדיקה: לקוחות לא רואים את הכפתור. בשמירה יורד קובץ ZIP עם קובצי החריטה, והשדות בהזמנה מתמלאים.</p>
+      <button class="dhe-btn" data-el="btnReset" type="button">התחלה מחדש</button>`}
     </div>
   </details>` : ''}
   <div class="dhe-toast" data-el="toast" role="status" aria-live="polite"></div>`;
@@ -2149,6 +2153,46 @@
       return btoa(bin);
     }
 
+    // The workshop's free page (studio): the file goes straight to the computer
+    // or phone, nothing is sent or saved on the server. Small letters are
+    // reported but don't stop a download: here the designer decides.
+    async function downloadOne(ext, base) {
+      endEdit();
+      const issues = validate(), has = surfaceHasContent(surf());
+      renderIssues(issues, true);
+      if (!has) { toast('הוסיפו טקסט או סמל לפני ההורדה'); return; }
+      const f = (await buildFiles('studio')).find(x => x.name.endsWith('.' + ext) && !/_logo\./.test(x.name));
+      const blob = f.data instanceof Blob ? f.data : new Blob([f.data], { type: ext === 'svg' ? 'image/svg+xml' : 'application/dxf' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${base}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      const warn = issues.filter(i => i.id).length;
+      toast(warn ? 'הקובץ ירד. שימו לב להערות שמתחת לעיצוב' : 'הקובץ ירד');
+    }
+
+    // Studio: another size for the same design. It stays centred, and is made
+    // smaller only when it would not fit.
+    function resizeArea(spec) {
+      endEdit();
+      const s = surf(), old = s.areaMm, n = studioSurface(spec);
+      let ex = 0, ey = 0;                 // how far the design reaches from the centre
+      for (const [x, y] of surfacePolys(s).polys.flat()) { ex = Math.max(ex, Math.abs(x - old.w / 2)); ey = Math.max(ey, Math.abs(y - old.h / 2)); }
+      const f = Math.min(1, ex ? n.areaMm.w * 0.48 / ex : 1, ey ? n.areaMm.h * 0.48 / ey : 1);
+      for (const o of cur().objects) {
+        o.cx = n.areaMm.w / 2 + (o.cx - old.w / 2) * f;
+        o.cy = n.areaMm.h / 2 + (o.cy - old.h / 2) * f;
+        if (o.type === 'text') { o.sizeMm = round2(o.sizeMm * f); o.prefSizeMm = round2((o.prefSizeMm || o.sizeMm) * f); } else o.widthMm = round2(o.widthMm * f);
+        if (o.type === 'text' && !o.text.trim()) o.sizeMm = o.prefSizeMm = n.defaultTextMm;
+      }
+      Object.assign(s, n);
+      renderSurface();
+      hist.stack = []; hist.idx = -1;
+      afterChange(true);
+    }
+
     // Sends the design files to the server, which stores them and returns a
     // short code plus a public preview link. Uses our id as the code.
     async function uploadDesign(id, files) {
@@ -2373,6 +2417,7 @@
         E.imgFile.addEventListener('change', () => addImageFile(E.imgFile.files && E.imgFile.files[0]));
       }
       E.btnSave.addEventListener('click', save);
+      for (const b of all('[data-dl]')) b.addEventListener('click', () => downloadOne(b.dataset.dl, (ctx.studioName && ctx.studioName()) || 'harita-design').catch(e => { console.error('[DHEditor]', e); toast('ההורדה לא הצליחה. נסו שוב.'); }));
       E.btnForMe.addEventListener('click', () => ctx.onClose());
       if (E.btnForMe2) E.btnForMe2.addEventListener('click', () => ctx.onClose());
       if (E.btnReset) E.btnReset.addEventListener('click', () => {
@@ -2430,6 +2475,7 @@
 
     const api = {
       start,
+      resizeArea,
       isSaved,
       hasContent: () => allObjects().some(o => o.type !== 'text' || o.text.trim()),
       // "עצבו בשבילי": the text, font and symbols stay in the regular fields.
@@ -2480,6 +2526,27 @@
   }
 
   // A server surface spec -> a surface-library-shaped object.
+  // The studio's surface: a plain white area of the given size, no product.
+  function studioSurface(spec) {
+    const w = spec.w, h = spec.h, m = 0.05 * Math.max(w, h), p = 1400 / (Math.max(w, h) + 2 * m);
+    const c = document.createElement('canvas');
+    c.width = Math.round((w + 2 * m) * p); c.height = Math.round((h + 2 * m) * p);
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.strokeStyle = '#cfc6b3'; g.lineWidth = 2; g.beginPath();
+    if (spec.shape === 'ellipse') g.ellipse(c.width / 2, c.height / 2, w * p / 2, h * p / 2, 0, 0, Math.PI * 2); else g.rect(m * p, m * p, w * p, h * p);
+    g.stroke();
+    return {
+      key: 'studio', slot: 'studio', label: 'עיצוב', fileLabel: 'design', order: 0,
+      areaMm: { w, h }, zonesMm: null, textFields: [], requiresText: false,
+      area: { xPct: m * p / c.width * 100, yPct: m * p / c.height * 100, wPct: w * p / c.width * 100, hPct: h * p / c.height * 100, shape: spec.shape === 'ellipse' ? 'ellipse' : 'rect' },
+      engrave: { color: '#1d1a16', opacity: 1, blend: 'source-over' },
+      minLetterMm: 2, defaultTextMm: Math.max(3, round2(Math.min(h * 0.5, w * 0.14))),
+      limits: { textBoxes: 20, symbols: 20, linesPerBox: 12, charsPerLine: 200 },
+      img: { el: c, url: c.toDataURL('image/png'), w: c.width, h: c.height },
+    };
+  }
+
   function srvSurfaceToLib(s, i) {
     const mm = s.areaMm || { w: 100, h: 30 };
     const lib = {
@@ -2679,11 +2746,12 @@
       return;
     }
     const bridge = makeBridge();
+    if (ctx.studio) bridge.productId = 'studio';
     const root = document.createElement('div');
     root.className = 'dhe';
     root.setAttribute('dir', 'rtl');
     root.setAttribute('data-dh-editor', VERSION);
-    root.innerHTML = editorHtml(!!ctx.test);
+    root.innerHTML = editorHtml(!!ctx.test, !!ctx.studio);
     const anchor = ctx.anchor || ctx.bar;
     anchor.parentNode.insertBefore(root, anchor.nextSibling);
     session = { root, ctx, bridge, editor: null, open: true };
@@ -2699,7 +2767,7 @@
     const loading = root.querySelector('[data-el="loading"]');
     try {
       await ensureLibs();
-      const SURFACES = await resolveSurfaces(ctx, bridge);
+      const SURFACES = ctx.studio ? [studioSurface(ctx.studio)] : await resolveSurfaces(ctx, bridge);
       if (!SURFACES.length) throw new Error('no surfaces');
       session.surfaces = SURFACES;
       bridge.enter(SURFACES);
@@ -2707,10 +2775,11 @@
       try {
         if (/"symbol":"[a-z]_/.test(localStorage.getItem('dh-editor-v1:' + bridge.productId) || '')) await ensureIcons();
       } catch (e) { /* the draft is then ignored */ }
-      const editor = createEditor({ SURFACES, bridge, test: !!ctx.test, root, onClose: close });
+      const editor = createEditor({ SURFACES, bridge, test: !!ctx.test, root, onClose: close, studioName: ctx.studioName });
       session.editor = editor;
       await editor.start();
       window.__dhe = editor.debug;
+      if (ctx.onReady) ctx.onReady(editor);
     } catch (e) {
       console.error('[DHEditor]', e);
       loading.textContent = 'העורך לא נטען. רעננו את הדף, או לחצו "עצבו בשבילי" ונעצב עבורכם.';
