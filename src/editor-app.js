@@ -339,7 +339,8 @@
       },
       // Same as the customer tapping the font button.
       selectFont(label) {
-        const li = fontLis().find(x => x.getAttribute('textselectedproperty') === label);
+        const f = FONTS.find(x => x.label === label) || {}, by = n => n && fontLis().find(x => x.getAttribute('textselectedproperty') === n);
+        const li = by(label) || by(f.was);
         if (li && !li.classList.contains('clsSelected')) li.click();
       },
 
@@ -2025,7 +2026,7 @@
     }
 
     function initialDesign() {
-      const pageFont = FONTS.find(f => f.label === bridge.selectedFontLabel());
+      const chosen = bridge.selectedFontLabel(), pageFont = FONTS.find(f => f.label === chosen || (f.was && f.was === chosen));
       const font = pageFont ? pageFont.id : DEFAULT_FONT;
       lastFont = font;
       const out = {};

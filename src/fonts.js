@@ -3,6 +3,7 @@
 //            Since 25.12.2026 all are free/open fonts. The file names in the custom-fonts
 //            repo stayed as they were, because the 2all page template points at them:
 //            see custom-fonts/README.md for what is really inside each file.
+//            was = the option's name until 25.12.2026; both names are recognised.
 //   GOOGLE - a tested selection from Google Fonts ("עוד גופנים" in the editor)
 // Every Google font here is a fixed-weight TTF at a pinned version, checked with
 // the engine: all letters, digits and punctuation exist, and overlapping
@@ -12,16 +13,16 @@
   const SITE_BASE = 'https://danharita.github.io/custom-fonts/';
   const GOOGLE_BASE = 'https://cdn.jsdelivr.net/npm/@expo-google-fonts/';
   const SITE = [
-    { id: 'david', label: 'דפוס דוד', file: 'DAVID.TTF' },
-    { id: 'stam', label: 'גוטמן סתם', file: 'STAM.TTF' },
+    { id: 'david', label: 'דפוס קלאסי', was: 'דפוס דוד', file: 'DAVID.TTF' },
+    { id: 'stam', label: 'תנכי', was: 'גוטמן סתם', file: 'STAM.TTF' },
     { id: 'ktavyad', label: 'כתב יד', file: 'KTAVYADCLM-BOLDITALIC.OTF' },
     { id: 'anka', label: 'כתב יד אנקה', file: 'ANKACLM-BOLD.OTF' },
-    { id: 'gyad', label: 'גוטמן ברש', file: 'GYADBR.TTF' },
+    { id: 'gyad', label: 'גברת לוין', was: 'גוטמן ברש', file: 'GYADBR.TTF' },
     { id: 'en1', label: 'English 1', file: 'Times New Roman Bold.ttf', en: true },
     { id: 'en2', label: 'English 2', file: 'Lucida Calligraphy Font.ttf', en: true },
     { id: 'en3', label: 'English 3', file: 'Goldie Boxing.ttf', en: true },
     { id: 'en4', label: 'English 4 (כתב מחובר)', file: 'Madina.ttf', en: true },
-    { id: 'en5', label: 'English 5 Segoe', file: 'segoepr.ttf', en: true },
+    { id: 'en5', label: 'English 5', was: 'English 5 Segoe', file: 'segoepr.ttf', en: true },
   ];
   // id, family, language, style, file, smallest letter in mm (decorated letters
   // lose their detail when small). Chosen so that no two look alike.
@@ -84,7 +85,7 @@
   // Offered for a few hours on 24.12.2026 and dropped as too alike. Still
   // loadable, so drafts and designs made with them keep working.
   const DROPPED = [
-    ['g_gveret_levin', 'Gveret Levin', 'he', 'hand', 'gveret-levin@0.4.0/400Regular/GveretLevin_400Regular.ttf'],   // now "גוטמן ברש"
+    ['g_gveret_levin', 'Gveret Levin', 'he', 'hand', 'gveret-levin@0.4.0/400Regular/GveretLevin_400Regular.ttf'],   // now the site font "גברת לוין"
     ['g_solitreo', 'Solitreo', 'he', 'hand', 'solitreo@0.4.0/400Regular/Solitreo_400Regular.ttf'],
     ['g_secular_one', 'Secular One', 'he', 'print', 'secular-one@0.4.1/400Regular/SecularOne_400Regular.ttf'],
     ['g_rubik', 'Rubik', 'he', 'print', 'rubik@0.4.2/600SemiBold/Rubik_600SemiBold.ttf'],
@@ -119,8 +120,8 @@
   const ARABIC = ['g_cairo', 'g_amiri', 'g_aref_ruqaa', 'g_noto_nastaliq_urdu', 'g_playpen_sans_arabic', 'g_marhey', 'g_katibeh', 'g_lemonada', 'g_lalezar', 'g_reem_kufi', 'g_kufam', 'g_badeen_display'];
   // The site has no option for these, so the closest "סוג כתב" is ticked and
   // the real name goes into the notes.
-  const NEAR = { 'he-print': 'דפוס דוד', 'he-serif': 'גוטמן סתם', 'he-hand': 'כתב יד', 'en-script': 'English 4 (כתב מחובר)', 'en-serif': 'English 1', 'en-print': 'English 1',
-    'ru-script': 'English 1', 'ru-serif': 'English 1', 'ru-print': 'English 1', 'ar-serif': 'דפוס דוד', 'ar-hand': 'דפוס דוד', 'ar-print': 'דפוס דוד' };
+  const NEAR = { 'he-print': 'דפוס קלאסי', 'he-serif': 'תנכי', 'he-hand': 'כתב יד', 'en-script': 'English 4 (כתב מחובר)', 'en-serif': 'English 1', 'en-print': 'English 1',
+    'ru-script': 'English 1', 'ru-serif': 'English 1', 'ru-print': 'English 1', 'ar-serif': 'דפוס קלאסי', 'ar-hand': 'דפוס קלאסי', 'ar-print': 'דפוס קלאסי' };
   const FONTS = SITE.map(f => Object.assign({ url: SITE_BASE + f.file.split('/').map(encodeURIComponent).join('/') + '?v=2' }, f))
     .concat(GOOGLE.concat(DROPPED).map(([id, label, lang, kind, file, minMm]) => ({
       id, label, en: lang === 'en', kind, google: true, minMm: minMm || 0, near: NEAR[lang + '-' + kind], url: GOOGLE_BASE + file,

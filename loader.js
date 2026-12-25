@@ -13,7 +13,7 @@
   'use strict';
   var BASE = 'https://danharita.github.io/harita-editor/';
   var API_BASE = 'https://dan-harita-api.onrender.com';  // שרת הקונפיג/עיצובים
-  var VER = '202612251044';           // גרסת הטוען (לבדיקה בקונסול: DHEditorLoader)
+  var VER = '202612251049';           // גרסת הטוען (לבדיקה בקונסול: DHEditorLoader)
   var LIVE = false;              // true = מוצג לכל הלקוחות (בכל המוצרים)
   // מוצרים שהעורך חי עליהם לכל הלקוחות בלי #dhtest (לפי PicID). שאר המוצרים
   // נשארים בפיילוט ומופיעים רק עם #dhtest. להוסיף מוצר = להוסיף את המזהה כאן.
@@ -347,7 +347,27 @@
   }
 
   window.DHEditorLoader = VER;
-  function go() { setTimeout(reportProduct, 1500); findBgs(start); }
+  // התצוגה הרגילה (dan-editable) בתבנית מכירה רק את שמות הגופנים הישנים.
+  // כאן נוספים השמות של 25.12.2026, כדי שגם בה הגופן יתחלף בלחיצה.
+  var NEW_FONT_NAMES = { 'דפוס קלאסי': 'David', 'תנכי': 'Stam', 'גברת לוין': 'Gyad', 'English 5': 'SegoeRegular' };
+  function previewFont() {
+    var lis = document.querySelectorAll('li.clsLIChooseProduct.clsSelected');
+    for (var i = 0; i < lis.length; i++) {
+      var fam = NEW_FONT_NAMES[String(lis[i].getAttribute('textselectedproperty') || '').trim()];
+      if (!fam) continue;
+      var eds = document.querySelectorAll('.dan-editable');
+      for (var j = 0; j < eds.length; j++) eds[j].style.fontFamily = fam;
+      return;
+    }
+  }
+  function watchPreviewFont() {
+    previewFont();
+    document.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('li.clsLIChooseProduct')) setTimeout(previewFont, 130);
+    }, true);
+  }
+
+  function go() { setTimeout(reportProduct, 1500); watchPreviewFont(); findBgs(start); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
   else go();
 }());
