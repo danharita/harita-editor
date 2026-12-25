@@ -261,7 +261,9 @@
 /* studio on a computer: the product takes more than half of the screen; text and
    fonts, and symbols, stay open beside it. The page itself never scrolls. */
 .dhe.dhe-desk { grid-template-columns: minmax(0, 1fr) clamp(344px, 24vw, 440px) clamp(226px, 16vw, 320px); grid-template-rows: auto auto minmax(0, 1fr) auto auto; column-gap: 10px; row-gap: 7px; padding: 8px;
-  height: calc(100vh - 61px); min-height: 520px; }
+  height: calc(100vh - var(--dhe-top, 61px)); min-height: 480px; }
+.dhe.dhe-desk .dhe-stage-wrap .dhe-tabs { justify-self: center; }
+.dhe.dhe-desk .dhe-tabs button { min-height: 32px; font-size: 14.5px; }
 .dhe.dhe-desk > * { grid-column: 2; }
 .dhe.dhe-desk > .dhe-stage-wrap { grid-column: 1; grid-row: 1 / span 5; align-content: space-between; gap: 6px; }
 .dhe.dhe-desk > .dhe-toolbar { grid-row: 1; }

@@ -796,6 +796,10 @@
     const desk = studio && window.innerWidth >= 1180;   // on a computer: everything open all the time
     const IMG_OPT = bridge.imageOption();          // { name, yes, price } or null
     const UPL_KEY = 'dh-editor-upl-';
+    const job = ctx.job || null;                   // an order the designer works on: kept on the server, not in this browser
+    const jobUpl = new Map(Object.entries((job && job.work && job.work.uploads) || {}));
+    const uplSet = (id, v) => { if (job) jobUpl.set(id, v); else localStorage.setItem(UPL_KEY + id, v); };
+    const uplGet = id => (job ? jobUpl.get(id) : localStorage.getItem(UPL_KEY + id));
     const UPLOADS = new Map();                     // id -> { id, name, type, blob, disp, w, h, ink:{} }
     let imgOptTouched = false;
 
@@ -870,7 +874,7 @@
     }
     function registerVec(id, d, persist) {
       UPLOADS.set(id, { id, name: d.name, type: 'dxf', vec: d.vec, w: d.w, h: d.h, ink: {} });
-      if (persist) try { localStorage.setItem(UPL_KEY + id, JSON.stringify(d)); } catch (e) { /* too big: until the page is closed */ }
+      if (persist) try { uplSet(id, JSON.stringify(d)); } catch (e) { /* too big: until the page is closed */ }
     }
 
     async function registerUpload(id, name, type, blob, persist) {
@@ -883,7 +887,7 @@
           // A smaller copy survives a page reload (the draft); best effort.
           try {
             const small = await canvasBlob(fitCanvas(img, 1600), 'image/jpeg', 0.9);
-            localStorage.setItem(UPL_KEY + id, JSON.stringify({ name, type, data: await blobToDataURL(small) }));
+            uplSet(id, JSON.stringify({ name, type, data: await blobToDataURL(small) }));
           } catch (e) { /* storage full — fine, it just won't survive a reload */ }
         }
         return u;
@@ -892,7 +896,7 @@
     async function restoreUpload(id) {
       if (UPLOADS.has(id)) return true;
       try {
-        const raw = JSON.parse(localStorage.getItem(UPL_KEY + id) || 'null');
+        const raw = JSON.parse(uplGet(id) || 'null');
         if (raw && raw.vec) { registerVec(id, raw, false); return true; }
         if (!raw || !raw.data) return false;
         const blob = await (await fetch(raw.data)).blob();
@@ -901,6 +905,7 @@
       } catch (e) { return false; }
     }
     function pruneUploads() {
+      if (job) return;
       const keep = new Set(allObjects().filter(o => o.type === 'image').flatMap(o => [o.upl, o.src]));
       try {
         for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -1236,7 +1241,7 @@
       if (!avail || fit === lastWidth) return;
       lastWidth = fit;
       // on a computer the product gets all the height left above its one line of buttons
-      const maxH = desk ? Math.max(260, root.clientHeight - 16 - (avail < 640 ? 96 : 50)) : Math.max(ctx.studioName ? 180 : 220, (window.innerHeight || 700) * (ctx.studioName ? (window.innerWidth >= 900 ? 0.62 : 0.32) : 0.55));
+      const maxH = desk ? Math.max(260, root.clientHeight - 16 - (avail < 640 ? 96 : 50) - (E.tabs.hidden ? 0 : E.tabs.offsetHeight + 6)) : Math.max(ctx.studioName ? 180 : 220, (window.innerHeight || 700) * (ctx.studioName ? (window.innerWidth >= 900 ? 0.62 : 0.32) : 0.55));
       const W = Math.round(Math.min(avail, maxH * s.img.w / s.img.h));
       const H = Math.round(W * s.img.h / s.img.w);
       E.stage.style.width = W + 'px';
@@ -1452,6 +1457,8 @@
           toggleSymbols(false);
           renderSurface();
           afterChange(false);
+          lastWidth = 0; fitStage();
+          if (job && job.onTab) job.onTab(SURFACES.indexOf(s));
         });
         E.tabs.appendChild(b);
       }
@@ -2327,14 +2334,27 @@
       E.btnUndo.disabled = hist.idx <= 0;
       E.btnRedo.disabled = hist.idx >= hist.stack.length - 1;
     }
+    // Everything needed to go on with an order's design on any computer.
+    function getWork() {
+      const uploads = {};
+      for (const o of SURFACES.flatMap(s => state.surfaces[s.key].objects)) for (const id of [o.upl, o.src]) if (id && jobUpl.has(id)) uploads[id] = jobUpl.get(id);
+      return { v: 1, surfaces: state.surfaces, uploads };
+    }
+    let jobBase = null;                  // as it was opened: only a change by the designer is work
     function saveDraft() {
+      if (job) {
+        const now = JSON.stringify(state.surfaces);
+        if (jobBase !== null && now !== jobBase) { jobBase = now; job.onWork(getWork()); }
+        return;
+      }
       try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ v: 1, surfaces: state.surfaces, current: state.current, savedSnap, savedId })); } catch (e) { /* storage unavailable */ }
     }
     function loadDraft() {
       try {
-        const raw = localStorage.getItem(DRAFT_KEY);
-        if (!raw) return null;
-        const d = JSON.parse(raw);
+        const raw = job ? null : localStorage.getItem(DRAFT_KEY);
+        if (!raw && !(job && job.work)) return null;
+        const d = job ? JSON.parse(JSON.stringify(job.work)) : JSON.parse(raw);
+        if (job) for (const s of SURFACES) if (d.surfaces && !d.surfaces[s.key]) d.surfaces[s.key] = { objects: [] };   // a side added later
         for (const s of SURFACES) {
           const objs = d.surfaces && d.surfaces[s.key] && d.surfaces[s.key].objects;
           if (!Array.isArray(objs)) return null;
@@ -2477,10 +2497,10 @@
           key: s.key, fileLabel: s.fileLabel, areaMm: s.areaMm, zonesMm: s.zonesMm || undefined,
           label: plainLabel(s), color: state.surfaces[s.key].color || undefined,
           objects: objs.map(o => o.type === 'text'
-            ? { type: 'text', text: o.text, font: o.font, fontLabel: fontLabel(o.font), sizeMm: o.sizeMm, align: o.align, lineSpacing: o.lineSpacing, arc: o.arc, cxMm: round2(o.cx), cyMm: round2(o.cy) }
+            ? { type: 'text', text: o.text, font: o.font, fontLabel: fontLabel(o.font), sizeMm: o.sizeMm, align: o.align, lineSpacing: o.lineSpacing, arc: o.arc, rot: o.rot, stretch: o.sx, letterSpacing: o.ls, cxMm: round2(o.cx), cyMm: round2(o.cy) }
             : o.type === 'image'
               ? { type: 'image', file: imgFiles[o.id] || null, originalName: o.name || '', widthMm: round2(o.widthMm), heightMm: round2(o.widthMm * o.aspect), cxMm: round2(o.cx), cyMm: round2(o.cy), note: 'קובץ של הלקוח — להכנה ידנית ואישור מול הלקוח' }
-              : { type: 'symbol', symbol: o.symbol, symbolLabel: symLabel(o.symbol), widthMm: o.widthMm, cxMm: round2(o.cx), cyMm: round2(o.cy) }),
+              : { type: 'symbol', symbol: o.symbol, symbolLabel: symLabel(o.symbol), widthMm: o.widthMm, rot: o.rot, stretch: o.sx, cxMm: round2(o.cx), cyMm: round2(o.cy) }),
         });
       }
       design.customerImage = imageObjs().length > 0;
@@ -2507,7 +2527,7 @@
       const issues = validate(), has = surfaceHasContent(surf());
       renderIssues(issues, true);
       if (!has) { toast('הוסיפו טקסט או סמל לפני ההורדה'); return; }
-      const f = (await buildFiles('studio')).find(x => x.name.endsWith('.' + ext) && !/_logo\./.test(x.name));
+      const f = (await buildFiles('studio')).find(x => x.name.endsWith('.' + ext) && !/_logo\./.test(x.name) && x.name.startsWith(`studio_${surf().fileLabel}`));
       const blob = f.data instanceof Blob ? f.data : new Blob([f.data], { type: ext === 'svg' ? 'image/svg+xml' : 'application/dxf' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -2535,7 +2555,7 @@
         if (o.arc) o.arc = Object.assign({}, o.arc, { d: round2(o.arc.d * f) });
         if (o.type === 'text' && !o.text.trim()) o.sizeMm = o.prefSizeMm = n.defaultTextMm;
       }
-      Object.assign(s, n);
+      Object.assign(s, n, { key: s.key, slot: s.slot, label: s.label, fileLabel: s.fileLabel, order: s.order });
       renderSurface();
       if (old.w !== n.areaMm.w || old.h !== n.areaMm.h) { hist.stack = []; hist.idx = -1; }
       afterChange(true);
@@ -2821,7 +2841,7 @@
         document.addEventListener('keydown', e => {
           if (busy()) return;
           const mod = e.ctrlKey || e.metaKey;
-          if (mod && e.code === 'KeyS') { e.preventDefault(); root.querySelector('[data-dl="dxf"]').click(); return; }
+          if (mod && e.code === 'KeyS') { e.preventDefault(); (E.btnJob || root.querySelector('[data-dl="dxf"]')).click(); return; }
           if (typing(e)) return;
           if (mod && e.code === 'KeyZ') { e.preventDefault(); (e.shiftKey ? E.btnRedo : E.btnUndo).click(); } else if (mod && e.code === 'KeyY') { e.preventDefault(); E.btnRedo.click(); } else if (ARROWS[e.key] && canvas.getActiveObject() && !(e.target && e.target.type === 'range')) {
             e.preventDefault(); nudge(ARROWS[e.key]); commitMove(canvas.getActiveObject());
@@ -2837,6 +2857,25 @@
         E.editTa.addEventListener('blur', () => endEdit());
       }
       E.btnSave.addEventListener('click', save);
+      if (job) {
+        const row = root.querySelector('.dhe-studio-save');
+        row.querySelector('[data-dl="svg"]').remove();
+        const dl = row.querySelector('[data-dl="dxf"]'); dl.classList.remove('primary', 'dhe-save-btn'); dl.textContent = 'DXF';
+        E.btnJob = document.createElement('button'); E.btnJob.type = 'button'; E.btnJob.className = 'dhe-btn primary dhe-save-btn'; E.btnJob.textContent = 'שמירת הסקיצה';
+        row.prepend(E.btnJob);
+        E.btnJob.addEventListener('click', async () => {
+          endEdit();
+          const issues = validate();
+          renderIssues(issues, true); canvas.requestRenderAll();
+          if (!allObjects().some(o => o.type !== 'text' || o.text.trim())) { toast('הוסיפו טקסט או סמל לפני השמירה'); return; }
+          E.btnJob.disabled = true; E.btnJob.textContent = 'שומר…';
+          try {
+            const files = {};
+            for (const f of await buildFiles(job.id)) files[f.name] = await toB64(f.data);
+            await job.onSave({ files, work: getWork(), issues: issues.filter(i => i.id).map(i => i.msg), empty: SURFACES.filter(x => !surfaceHasContent(x)).map(plainLabel) });
+          } catch (e) { console.error('[DHEditor]', e); toast((e && e.shown && e.message) || 'השמירה לא הצליחה. נסו שוב.'); } finally { E.btnJob.disabled = false; E.btnJob.textContent = 'שמירת הסקיצה'; }
+        });
+      }
       for (const b of all('[data-dl]')) b.addEventListener('click', () => downloadOne(b.dataset.dl, (ctx.studioName && ctx.studioName()) || 'harita-design').catch(e => { console.error('[DHEditor]', e); toast('ההורדה לא הצליחה. נסו שוב.'); }));
       E.btnForMe.addEventListener('click', () => ctx.onClose());
       if (E.btnForMe2) E.btnForMe2.addEventListener('click', () => ctx.onClose());
@@ -2864,6 +2903,7 @@
       E.editTa.setAttribute('placeholder', 'כותבים כאן…'); E.editTa.rows = 1;
       E.panelText.prepend(E.editBox); E.editBox.hidden = false;
       E.panelText.before(E.panelImg);
+      E.stageWrap.prepend(E.tabs);
       E.moreFonts.hidden = false; E.btnMoreFonts.hidden = true; E.symPanel.hidden = false;
       const tip = document.createElement('p'); tip.className = 'dhe-fine'; tip.textContent = 'סמל אחר מחליף את המסומן. לסמל נוסף: Shift ולחיצה.';
       E.symTabs.after(tip);
@@ -2900,8 +2940,11 @@
       wire();
       E.loading.hidden = true;
       renderSurface();
+      renderTabs();
+      if (desk) { lastWidth = 0; fitStage(); }
       renderIssues(validate());
       pushHistory();
+      if (job) jobBase = JSON.stringify(state.surfaces);
       updateStatus();
       if (desk) { const t = deskText(); if (t) selectObj(t); syncPanel(true); if (t && !t.text.trim()) E.editTa.focus({ preventScroll: true }); }
       // the page fields follow the design from the start (a draft may differ
@@ -2914,6 +2957,30 @@
 
     const api = {
       start,
+      kit: { EE, SYMBOLS, FONTS, ensureFont },
+      // the customer's words, clicked in the order's details
+      async addLine(text, font) {
+        const s = surf(), f = FONTS.some(x => x.id === font) ? font : lastFont;
+        await ensureFont(f); endEdit(false);
+        const e = cur().objects.find(o => o.type === 'text' && !o.text.trim()), o = e || newText(s, '', f, { cx: s.areaMm.w / 2, cy: s.areaMm.h / 2 });
+        o.text = text; o.font = f; if (!e) cur().objects.push(o);
+        placeObject(o, { select: true }); syncPanel(true); afterChange(true);
+      },
+      // an order: put a ready layout on the surfaces, as if it was made here.
+      // list: one array of objects per surface (null leaves that surface alone)
+      load(list, mine) {
+        endEdit(false);
+        list.forEach((objs, i) => {
+          const s = SURFACES[i];
+          if (!s || !objs) return;
+          state.surfaces[s.key].objects = objs.map(o => (o.type === 'text'
+            ? Object.assign(newText(s, o.text, FONTS.some(f => f.id === o.font) ? o.font : DEFAULT_FONT, { cx: o.cx, cy: o.cy }), { sizeMm: round2(o.sizeMm), prefSizeMm: round2(o.sizeMm), lineSpacing: Math.round(o.lineSpacing * 1000) / 1000 }, o.arc ? { arc: Object.assign({}, o.arc, { d: round2(o.arc.d) }) } : {})
+            : { id: uid(), type: 'symbol', symbol: o.symbol, widthMm: round2(o.widthMm), cx: o.cx, cy: o.cy })).filter(o => o.type === 'text' || SYMBOLS.some(x => x.id === o.symbol));
+        });
+        renderSurface();
+        if (mine) afterChange(true); else { hist.stack = []; hist.idx = -1; jobBase = null; afterChange(true); jobBase = JSON.stringify(state.surfaces); }
+        if (desk) { const t = deskText(); if (t) { selectObj(t); syncPanel(true); } }
+      },
       resizeArea,
       // studio: another engraving shade, nothing else changes
       setTone(t) {
@@ -2988,6 +3055,28 @@
     t = Math.min(100, Math.max(0, +t || 0)) / 100;
     const A = [43, 33, 22], B = [244, 244, 242];
     return { color: '#' + A.map((a, i) => Math.round(a + (B[i] - a) * t).toString(16).padStart(2, '0')).join(''), opacity: 0.86 + 0.06 * t, blend: t ? 'source-over' : 'multiply' };
+  }
+
+  // An order's surfaces: the product's own photo and measured area, or a plain
+  // area / the designer's photo when the product has none.
+  async function jobSurfaces(job) {
+    const out = [];
+    for (let i = 0; i < job.surfaces.length; i++) {
+      const q = job.surfaces[i];
+      let d;
+      if (q.imgUrl) {
+        const lib = srvSurfaceToLib({ label: q.label, fileLabel: q.fileLabel, areaMm: q.areaMm, engrave: q.engrave }, i), im = await loadImage(q.imgUrl);
+        d = Object.assign({}, lib, { area: q.area, img: { el: im, url: q.imgUrl, w: im.naturalWidth, h: im.naturalHeight }, zonesMm: null, requiresText: false });
+        d.area = d.area || autoArea(d.img.w, d.img.h, d.areaMm);
+        if (q.zones && q.zones.length) applyZones(d, q.zones, d.img.w, d.img.h);
+        if (out.some(x => x.fileLabel === d.fileLabel)) d.fileLabel += i;
+      } else {
+        d = studioSurface({ w: q.areaMm.w, h: q.areaMm.h, shape: q.shape || (q.area && q.area.shape) || 'rect', photo: q.photo && q.photo.el ? q.photo : null });
+        d.fileLabel = 'side' + (i + 1);
+      }
+      out.push(Object.assign(d, { key: 'srv' + i, slot: 'srv' + i, order: i, label: q.label || 'צד ' + (i + 1), limits: { textBoxes: 20, symbols: 20, linesPerBox: 12, charsPerLine: 200 } }));
+    }
+    return out;
   }
 
   // The studio's surface: a plain white area of the given size, no product.
@@ -3211,6 +3300,7 @@
       return;
     }
     const bridge = makeBridge();
+    if (ctx.job) ctx.studio = true;
     if (ctx.studio) bridge.productId = 'studio';
     const root = document.createElement('div');
     root.className = 'dhe';
@@ -3233,15 +3323,15 @@
     const loading = root.querySelector('[data-el="loading"]');
     try {
       await ensureLibs();
-      const SURFACES = ctx.studio ? [studioSurface(ctx.studio)] : await resolveSurfaces(ctx, bridge);
+      const SURFACES = ctx.job ? await jobSurfaces(ctx.job) : ctx.studio ? [studioSurface(ctx.studio)] : await resolveSurfaces(ctx, bridge);
       if (!SURFACES.length) throw new Error('no surfaces');
       session.surfaces = SURFACES;
       bridge.enter(SURFACES);
       // a saved draft with a library symbol needs the library before it opens
       try {
-        if (/"symbol":"[a-z]_/.test(localStorage.getItem('dh-editor-v1:' + bridge.productId) || '')) await ensureIcons();
+        if (ctx.job || /"symbol":"[a-z]_/.test(localStorage.getItem('dh-editor-v1:' + bridge.productId) || '')) await ensureIcons();
       } catch (e) { /* the draft is then ignored */ }
-      const editor = createEditor({ SURFACES, bridge, test: !!ctx.test, root, onClose: close, studioName: ctx.studioName, convert: ctx.convert, onNew: ctx.onNew, onSize: ctx.onSize });
+      const editor = createEditor({ SURFACES, bridge, test: !!ctx.test, root, onClose: close, studioName: ctx.studioName, convert: ctx.convert, onNew: ctx.onNew, onSize: ctx.onSize, job: ctx.job });
       session.editor = editor;
       await editor.start();
       window.__dhe = editor.debug;
