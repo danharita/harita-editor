@@ -925,12 +925,14 @@
         // text"). The hint itself is drawn in after:render.
         const A = zoneAt(o.cx, o.cy, s);
         const w = Math.min(A.w * 0.66, A.w - 4), h = Math.min(Math.max(o.sizeMm || 10, A.h * 0.2), A.h - 4);
-        fo = new fabric.Rect(Object.assign({}, CTRL, { width: w, height: h, fill: 'rgba(200,169,110,0.12)', left: o.cx, top: o.cy }));
+        fo = new fabric.Rect(Object.assign({}, CTRL, { width: w, height: h, fill: desk ? 'rgba(0,0,0,0)' : 'rgba(200,169,110,0.12)', left: o.cx, top: o.cy }));
+        if (desk) { fo.evented = fo.selectable = fo.hasControls = fo.hasBorders = false; }
         fo.dhIc = { x: 0, y: 0 };
         fo.dhEmpty = true;
       }
       fo.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false, mtr: false });
       if (COARSE) { fo.hasControls = false; fo.borderScaleFactor = 2.5; }
+      if (studio && o.type === 'text' && o.arc) fo.lockUniScaling = true;
       fo.dhId = o.id;
       return fo;
     }
@@ -1308,7 +1310,12 @@
           c.strokeRect(fo.left - w / 2 - 3 * px, fo.top - h / 2 - 3 * px, w + 6 * px, h + 6 * px);
         }
         // dashed frame + hint on each empty text box (in the mm space)
-        const empties = cur().objects.filter(o => o.type === 'text' && !o.text.trim());
+        // on a computer the text box is beside the product, so nothing to tap here
+        const empties = desk ? [] : cur().objects.filter(o => o.type === 'text' && !o.text.trim());
+        if (desk && !cur().objects.some(o => o.type !== 'text' || o.text.trim())) {
+          c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = 'rgba(107,100,90,0.75)'; c.font = `${Math.min(17 * px, A.w * 0.075)}px system-ui, sans-serif`;
+          c.fillText('כתבו טקסט, או גררו לכאן לוגו', A.w / 2, A.h / 2);
+        }
         c.setLineDash([5 * px, 4 * px]); c.lineWidth = 1.6 * px; c.strokeStyle = 'rgba(143,111,51,0.85)';
         for (const o of empties) {
           const fo = foMap.get(o.id);
@@ -1696,7 +1703,7 @@
     // ---------------------------------------------------------- actions
 
     function freeSpot() {
-      const Z = zonesOf(), objs = cur().objects;
+      const Z = zonesOf(), objs = desk ? cur().objects.filter(o => o.type !== 'text' || o.text.trim()) : cur().objects;
       for (const dy of [0, 0.25, -0.25, 0.4, -0.4]) {
         for (const A of Z) {
           const y = A.y + A.h / 2 + dy * A.h, x = A.x + A.w / 2;
@@ -1936,7 +1943,7 @@
     function fitEditBox() {
       const t = E.editTa;
       t.style.height = 'auto';
-      t.style.height = Math.min(t.scrollHeight, Math.max(88, E.stage.clientHeight * 0.55)) + 'px';
+      t.style.height = Math.min(t.scrollHeight + 4, Math.max(88, E.stage.clientHeight * 0.55)) + 'px';
     }
 
     function startEdit(o) {
