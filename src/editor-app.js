@@ -2600,6 +2600,23 @@
       return new Promise(res => c.toBlob(res, 'image/jpeg', 0.88));
     }
 
+    // An order's sketch for the customer: close on the engraving, drawn large,
+    // so the letters stay sharp when he zooms in.
+    function zoomBlob(s, polys, lines) {
+      const W = s.img.w, H = s.img.h, a = s.area, ax = a.xPct / 100 * W, ay = a.yPct / 100 * H, aw = a.wPct / 100 * W, ah = a.hPct / 100 * H;
+      let w = Math.min(W, aw * 1.5), h = Math.min(H, Math.max(ah * 1.5, w * 0.36));
+      if (h > w * 1.25) w = Math.min(W, h / 1.25);
+      const x = Math.min(W - w, Math.max(0, ax + aw / 2 - w / 2)), y = Math.min(H - h, Math.max(0, ay + ah / 2 - h / 2)), k = 1300 / Math.max(w, h);
+      const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+      g.imageSmoothingQuality = 'high'; g.drawImage(s.img.el, x, y, w, h, 0, 0, c.width, c.height);
+      const kk = aw / s.areaMm.w * k;
+      g.setTransform(kk, 0, 0, kk, (ax - x) * k, (ay - y) * k);
+      g.globalCompositeOperation = s.engrave.blend || 'source-over'; g.globalAlpha = s.engrave.opacity; g.fillStyle = g.strokeStyle = s.engrave.color;
+      if (polys.length) g.fill(new Path2D(EE.polysToPathD(polys, 3)), 'evenodd');
+      if (lines && lines.length) { g.lineWidth = Math.max(0.15, 2 / kk); g.lineJoin = 'round'; g.stroke(new Path2D(linePath(lines, 3))); }
+      return new Promise(res => c.toBlob(res, 'image/jpeg', 0.9));
+    }
+
     // Engraving geometry (text + built-in symbols). A customer image has no
     // vectors yet (stage 1) — it is in `objs` for the preview/JSON only.
     function surfacePolys(s) {
@@ -2635,6 +2652,7 @@
         files.push({ name: `${id}_${s.fileLabel}.dxf`, data: EE.toDXF(polys, area, { origin, guide, marks, zones, lines }) });
         files.push({ name: `${id}_${s.fileLabel}.svg`, data: EE.toSVG(polys, area, { guide, marks, zones, lines }) });
         files.push({ name: `${id}_${s.fileLabel}_preview.jpg`, data: await previewBlob(s, polys, studio ? [] : objs, lines) });
+        if (job) files.push({ name: `${id}_${s.fileLabel}_zoom.jpg`, data: await zoomBlob(s, polys, lines) });
         const imgFiles = {}, srcFiles = {}, many = !studio && imageObjs().length > 1; let nth = 0;
         const light = async q => (many && q.blob.size > 700 * 1024 ? { type: 'image/jpeg', data: await canvasBlob(fitCanvas(await loadImg(await blobToDataURL(q.blob)), 1800), 'image/jpeg', 0.82) } : { type: q.type, data: q.blob });
         for (const o of objs) {
@@ -2814,6 +2832,24 @@
     }
 
     // ----------------------------------------------------------- wiring
+
+    // An order's design: the files and the work go to the page that opened the editor.
+    // quiet: saved by the page itself (moving on to another product of the order)
+    let jobSaving = null;
+    function saveJob(quiet) { return jobSaving || (jobSaving = saveJobNow(quiet).finally(() => { jobSaving = null; })); }
+    async function saveJobNow(quiet) {
+      endEdit();
+      const issues = validate(), name = E.btnJob.textContent;
+      if (!quiet) { renderIssues(issues, true); canvas.requestRenderAll(); }
+      if (!allObjects().some(o => o.type !== 'text' || o.text.trim())) { if (!quiet) toast('הוסיפו טקסט או סמל לפני השליחה'); return false; }
+      E.btnJob.disabled = true; E.btnJob.textContent = 'שומר…';
+      try {
+        const files = {};
+        for (const f of await buildFiles(job.id)) files[f.name] = await toB64(f.data);
+        await job.onSave({ files, quiet: !!quiet, work: getWork(), issues: issues.filter(i => i.id).map(i => i.msg), empty: SURFACES.filter(x => !surfaceHasContent(x)).map(plainLabel) });
+        return true;
+      } catch (e) { console.error('[DHEditor]', e); if (!quiet) toast((e && e.shown && e.message) || 'השמירה לא הצליחה. נסו שוב.'); throw e; } finally { E.btnJob.disabled = false; E.btnJob.textContent = name; }
+    }
 
     const nudgeStep = () => Math.max(0.5, Math.round(surf().areaMm.w / 140 * 2) / 2);
     function nudge(dir) {
@@ -3019,18 +3055,7 @@
         const dl = row.querySelector('[data-dl="dxf"]'), name = job.saveLabel || 'שמירת הסקיצה'; dl.className = ''; dl.textContent = 'הורדת קובץ DXF'; E.saveMenu.querySelector('div').prepend(dl);
         E.btnJob = document.createElement('button'); E.btnJob.type = 'button'; E.btnJob.className = 'dhe-btn primary dhe-save-btn'; E.btnJob.textContent = name;
         row.prepend(E.btnJob);
-        E.btnJob.addEventListener('click', async () => {
-          endEdit();
-          const issues = validate();
-          renderIssues(issues, true); canvas.requestRenderAll();
-          if (!allObjects().some(o => o.type !== 'text' || o.text.trim())) { toast('הוסיפו טקסט או סמל לפני השליחה'); return; }
-          E.btnJob.disabled = true; E.btnJob.textContent = 'שומר…';
-          try {
-            const files = {};
-            for (const f of await buildFiles(job.id)) files[f.name] = await toB64(f.data);
-            await job.onSave({ files, work: getWork(), issues: issues.filter(i => i.id).map(i => i.msg), empty: SURFACES.filter(x => !surfaceHasContent(x)).map(plainLabel) });
-          } catch (e) { console.error('[DHEditor]', e); toast((e && e.shown && e.message) || 'השמירה לא הצליחה. נסו שוב.'); } finally { E.btnJob.disabled = false; E.btnJob.textContent = name; }
-        });
+        E.btnJob.addEventListener('click', () => { saveJob(false).catch(() => {}); });
       }
       if (studio) document.addEventListener('click', e => { if (E.saveMenu.open && !E.saveMenu.contains(e.target)) E.saveMenu.open = false; });
       for (const b of all('[data-dl]')) b.addEventListener('click', () => (E.saveMenu && (E.saveMenu.open = false), 0) || downloadOne(b.dataset.dl, (ctx.studioName && ctx.studioName()) || 'harita-design').catch(e => { console.error('[DHEditor]', e); toast('ההורדה לא הצליחה. נסו שוב.'); }));
@@ -3145,6 +3170,40 @@
       // a picture for load(): { blob, name } -> { upl, aspect, name }
       async upload(blob, name) { const b = studio ? await plainPicture(blob) : blob, u = await registerUpload(uid(), name || 'logo', b.type || 'image/png', b, true); return { upl: u.id, aspect: u.h / u.w, name: u.name }; },
       resizeArea,
+      getWork, saveJob,
+      // an order with several alike: this product takes the design of another one.
+      // list: for each surface, null (left alone) or [{ o: object, was: the same
+      // object with the other product's text }]. A longer name gets smaller letters.
+      async adopt(uploads, list) {
+        endEdit(false);
+        for (const [id, v] of Object.entries(uploads || {})) if (!jobUpl.has(id)) jobUpl.set(id, v);
+        const box = o => { const q = layoutFor(o).polys.flat().map(p => turned(p[0], p[1], rotOf(o))); if (!q.length) return null; const X = q.map(p => p.x), Y = q.map(p => p.y), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y); return { x0, x1, y0, y1, w: x1 - x0, h: y1 - y0 }; };
+        for (let i = 0; i < SURFACES.length; i++) {
+          const s = SURFACES[i], out = []; if (!list[i]) continue;
+          for (const { o } of list[i]) if (o.type === 'text') await ensureFont(o.font);
+          for (const { o, was } of list[i]) {
+            const n = Object.assign(JSON.parse(JSON.stringify(o)), { id: uid() });
+            if (n.type === 'image') { if (!(await restoreUpload(n.upl))) continue; if (n.src) await restoreUpload(n.src); }
+            if (n.type === 'text' && was) {
+              n.prefSizeMm = n.sizeMm;
+              const a = box(was), b = box(n);
+              if (a && b && n.text !== was.text) {
+                let k = 1;
+                if (n.arc) { const L = layoutFor(n).layoutW, max = Math.max(layoutFor(was).layoutW, n.arc.d * Math.PI / 2); if (L > max) k = max / L; } else {
+                  const Z = zoneAt(n.cx, n.cy, s), beside = list[i].some(q => { if (q.o === o) return false; const t = q.was || q.o, z = t.type === 'image' ? { y0: -t.widthMm * t.aspect / 2, y1: t.widthMm * t.aspect / 2 } : box(t); return z && z.y0 + t.cy < a.y1 + was.cy && z.y1 + t.cy > a.y0 + was.cy; });
+                  const mid = n.cx + (a.x0 + a.x1) / 2, room = beside ? a.w : Math.max(a.w, 2 * Math.min(mid - Z.x, Z.x + Z.w - mid) * 0.95);
+                  k = Math.min(1, room / b.w, Math.max(a.h * 1.35, Math.min(a.h * 1.6, Z.h * 0.95)) / b.h);
+                }
+                if (k < 0.999) n.sizeMm = n.prefSizeMm = Math.floor(n.sizeMm * k * 100) / 100;
+              }
+            }
+            out.push(n);
+          }
+          state.surfaces[s.key].objects = out;
+        }
+        renderSurface(); afterChange(true); if (desk) { canvas.discardActiveObject(); syncPanel(true); }
+        return validate().filter(x => x.id).map(x => x.msg);
+      },
       // studio: another engraving shade, nothing else changes
       setTone(t) {
         surf().engrave = toneOf(t);
