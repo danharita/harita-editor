@@ -1918,6 +1918,15 @@
 
     // ---- photo or logo -> clean artwork for engraving, by AI
     const converting = new Map();              // object id -> when it started
+    // Workshop: a file whose kind is known (logo / photo) is prepared by itself.
+    async function addAs(f, kind) {
+      const had = new Set(imageObjs().map(o => o.upl));
+      await addFile(f);
+      const o = activeModel();
+      if (!f || !kind || !o || o.type !== 'image' || had.has(o.upl)) return;
+      o.kind = kind;
+      if (!/\.(dxf|pdf|ai)$/i.test(f.name || '') && !/pdf/.test(f.type || '')) convertImage(kind);
+    }
     async function convertImage(kind) {
       const o = activeModel();
       if (!o || o.type !== 'image' || !ctx.convert || converting.has(o.id)) return;
@@ -2939,12 +2948,7 @@
           el.addEventListener('keydown', e => { if (e.key === 'Enter') el.blur(); });
         }
         E.imgFile.addEventListener('change', async () => {
-          const f = E.imgFile.files && E.imgFile.files[0], kind = auto, had = new Set(imageObjs().map(o => o.upl));
-          await addFile(f);
-          const o = activeModel();
-          if (!f || !kind || !o || o.type !== 'image' || had.has(o.upl)) return;
-          o.kind = kind;
-          if (!/\.(dxf|pdf|ai)$/i.test(f.name || '') && !/pdf/.test(f.type || '')) convertImage(kind);
+          await addAs(E.imgFile.files && E.imgFile.files[0], auto);
         });
         for (const b of all('[data-ai]')) b.addEventListener('click', () => convertImage(b.dataset.ai));
         for (const b of all('[data-fit]')) b.addEventListener('click', () => setArc({ fit: b.dataset.fit }));
@@ -3108,7 +3112,7 @@
     const api = {
       start,
       kit: { EE, SYMBOLS, FONTS, ensureFont },
-      addFile(file) { endEdit(false); replaceObj = null; return addFile(file); },
+      addFile(file, kind) { endEdit(false); replaceObj = null; return studio ? addAs(file, kind) : addFile(file); },
       // the customer's words, clicked in the order's details
       async addLine(text, font) {
         const s = surf(), f = FONTS.some(x => x.id === font) ? font : lastFont;

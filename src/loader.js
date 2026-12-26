@@ -91,6 +91,8 @@
     '.dh-file [hidden]{display:none!important}' +
     '.dh-file-add{width:100%;min-height:52px;padding:8px 14px;border:1.5px dashed #a88a4e;border-radius:10px;background:#fffdf7;color:#1d1a16;font:inherit;font-weight:700;cursor:pointer;text-transform:none}' +
     '.dh-file-add:hover{background:#faf3e6}' +
+    '.dh-file-h{font-size:17px}.dh-file-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dh-file-add small{display:block;font-size:14px;font-weight:400;color:#5d5548}.dh-file-n{margin:0;font-size:14px;color:#5d5548}.dh-file-list{display:grid;gap:8px}.dh-file-list:empty{display:none}' +
+    '.dh-file-ask{padding:10px 12px;border:1px solid #a88a4e;border-radius:10px;background:#fffdf7}.dh-file-ask div{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.dh-file-ask button{min-height:44px;padding:0 14px;border:1px solid #c8a96e;border-radius:9px;background:#fff;color:#1d1a16;font:inherit;font-size:15px;font-weight:700;cursor:pointer;text-transform:none}' +
     '.dh-file-box{display:grid;grid-template-columns:64px minmax(0,1fr);gap:6px 12px;align-items:center;padding:10px;border:1px solid #c8a96e;border-radius:10px;background:#fffdf7}' +
     '.dh-file-pic{width:64px;height:64px;border-radius:8px;border:1px solid #e3d9c4;background:#fff center/contain no-repeat;display:grid;place-items:center;font-weight:700;font-size:15px;color:#8f6f33}' +
     '.dh-file-t{min-width:0;overflow-wrap:anywhere}.dh-file-t b{display:block}.dh-file-t span{font-size:14px;color:#5d5548}' +
@@ -382,20 +384,31 @@
     var texts = [].slice.call(form.querySelectorAll('.clsTextChooseProduct')), named = function (re) { return texts.filter(function (t) { return re.test(t.getAttribute('property_name') || ''); })[0]; };
     var link = named(/^\s*קישור לעיצוב/), notes = named(/^\s*הערות/);
     if (!opt || !(link || notes)) return;
-    var price = Number(opt.getAttribute('data_price')) || 0, cur = null, busy = null, atPay = false, mode = '', thumb = '';
+    // one price for each number of files: "2 קבצים", "3 קבצים" are kept aside (asideMany)
+    var tiers = [opt].concat((sel.__dhMany || []).slice().sort(function (a, b) { return parseInt(a.textContent, 10) - parseInt(b.textContent, 10); }));
+    var sum = function (n) { return n ? Number(tiers[Math.min(n, tiers.length) - 1].getAttribute('data_price')) || 0 : 0; };
+    var plus = function (n) { var d = sum(n) - sum(n - 1); return d > 0 ? '+' + d + ' ₪' : ''; };
+    var list = [], atPay = false, mode = '', want = null, sent = '';      // list: { use, name, thumb, token, x (while uploading) }
+    var WHAT = { logo: 'לוגו', photo: 'תמונה' };
 
     var box = document.createElement('div');
     box.className = 'dh-file';
-    box.innerHTML = '<button type="button" class="dh-file-add">+ צירוף תמונה או לוגו' + (price ? ' (' + price + ' ₪)' : '') + '</button>' +
-      '<div class="dh-file-box" hidden><div class="dh-file-pic"></div><div class="dh-file-t" role="status"><b></b><span></span><div class="dh-file-bar"><i></i></div></div>' +
-      '<div class="dh-file-btns"><button type="button" data-f="swap">החלפה</button><button type="button" data-f="del">הסרה</button></div></div>' +
+    box.innerHTML = '<b class="dh-file-h">לוגו או תמונה לחריטה</b><div class="dh-file-two"><button type="button" class="dh-file-add" data-add="logo">+ לוגו<small></small></button><button type="button" class="dh-file-add" data-add="photo">+ תמונה<small></small></button></div>' +
+      '<p class="dh-file-n">לוגו או סמל אישי, תמונה של אנשים. אפשר גם PDF. המעצב שלנו יכין אותם לחריטה וישלח סקיצה לאישור.</p>' +
+      '<div class="dh-file-ask" role="group" aria-live="polite" hidden><b></b><div><button type="button" data-f="askswap"></button><button type="button" data-f="askmore"></button><button type="button" data-f="askno">ביטול</button></div></div>' +
+      '<div class="dh-file-list"></div>' +
       '<div class="dh-file-err" role="alert" hidden><span></span><div><button type="button" data-f="again">לנסות שוב</button><button type="button" data-f="pay">אצרף בדף התשלום</button></div></div>' +
       '<input type="file" accept="image/*,application/pdf,.pdf,.svg,.ai" hidden>';
     row.appendChild(box); row.classList.add('dh-file-row');
     var $ = function (q) { return box.querySelector(q); };
-    var add = $('.dh-file-add'), card = $('.dh-file-box'), pic = $('.dh-file-pic'), name = $('.dh-file-t b'), sub = $('.dh-file-t span'), bar = $('.dh-file-bar'), fill = $('.dh-file-bar i'), err = $('.dh-file-err'), inp = $('input');
+    var two = $('.dh-file-two'), cards = $('.dh-file-list'), err = $('.dh-file-err'), ask = $('.dh-file-ask'), inp = $('input');
+    var ready = function () { return list.filter(function (f) { return f.token; }); }, busy = function () { return list.some(function (f) { return f.x; }); };
 
-    function choose(on) { var v = on ? opt.value : '0'; if (sel.value !== v) { sel.value = v; fire(sel); } }
+    function choose(n) {
+      var t = n ? tiers[Math.min(n, tiers.length) - 1] : null, v = t ? t.value : '0';
+      if (sel.value !== v) { if (t && t.parentNode !== sel) sel.appendChild(t); sel.value = v; fire(sel); }
+      for (var q = 1; q < tiers.length; q++) if (tiers[q] !== t && tiers[q].parentNode) tiers[q].parentNode.removeChild(tiers[q]);
+    }
     // the order's own fields: only what is ours is ever written or cleared
     function write(token) {
       if (link) {
@@ -408,21 +421,38 @@
       if (notes.value !== n) { notes.value = n; fire(notes); }
       return true;
     }
-    function fail(text) { err.querySelector('span').textContent = text; err.hidden = false; }
+    // the order has room for one link: the first file, which knows the others
+    function group() {
+      var t = ready().map(function (f) { return f.token; }), key = t.join(); if (key === sent) return; sent = key;
+      if (!t.length) return;
+      fetch(API_BASE + '/api/files/group', { method: 'POST', keepalive: true, headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ main: t[0], more: t.slice(1) }) })
+        .then(function (r) { if (!r.ok) throw 0; }).catch(function () { if (sent === key) sent = ''; });
+    }
+    function fail(text, wait) { err.querySelector('span').textContent = text; err.querySelector('div').hidden = !!wait; err.hidden = false; }
+    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
     function paint() {
-      add.hidden = !!(cur || busy || atPay); card.hidden = !(cur || busy || atPay);
-      bar.hidden = !busy; pic.style.backgroundImage = thumb && !atPay ? 'url("' + thumb + '")' : ''; pic.textContent = thumb && !atPay ? '' : atPay ? 'קובץ' : 'PDF';
-      name.textContent = atPay ? 'תצרפו את הקובץ בדף התשלום' : busy ? 'מעלים את הקובץ…' : cur ? '✓ הקובץ צורף' : '';
-      sub.textContent = atPay || busy || !cur ? '' : cur.name + (price ? ' · נוספו ' + price + ' ₪' : '');
-      $('[data-f="swap"]').hidden = !cur; $('[data-f="del"]').textContent = busy ? 'ביטול' : 'הסרה';
+      two.hidden = atPay; $('.dh-file-n').hidden = atPay || list.length > 0;
+      [].forEach.call(box.querySelectorAll('[data-add]'), function (b) { b.querySelector('small').textContent = list.length < tiers.length ? plus(list.length + 1) : ''; });
+      cards.textContent = '';
+      (atPay ? [null] : list).forEach(function (f, i) {
+        var c = el('div', 'dh-file-box'), pic = el('div', 'dh-file-pic', !f ? 'קובץ' : f.thumb ? '' : f.x ? '' : 'PDF'), t = el('div', 'dh-file-t'), bt = el('div', 'dh-file-btns');
+        t.setAttribute('role', 'status'); if (f && f.thumb) pic.style.backgroundImage = 'url("' + f.thumb + '")';
+        t.appendChild(el('b', '', !f ? 'תצרפו את הקובץ בדף התשלום' : f.x ? 'מעלים את ה' + WHAT[f.use] + '…' : '✓ ה' + WHAT[f.use] + (f.use === 'photo' ? ' צורפה' : ' צורף')));
+        if (f && f.x) { var bar = el('div', 'dh-file-bar'); f.fill = el('i'); f.fill.style.width = (f.pct || 4) + '%'; bar.appendChild(f.fill); t.appendChild(bar); } else if (f) t.appendChild(el('span', '', f.name));
+        [['swap', 'החלפה', f && !f.x], ['del', f && f.x ? 'ביטול' : 'הסרה', true]].forEach(function (q) { if (!q[2]) return; var b = el('button', '', q[1]); b.type = 'button'; b.setAttribute('data-f', q[0]); b.setAttribute('data-i', i); if (f) b.setAttribute('aria-label', q[1] + ', ' + WHAT[f.use]); bt.appendChild(b); });
+        c.appendChild(pic); c.appendChild(t); c.appendChild(bt); cards.appendChild(c);
+      });
     }
     // puts the choice on the order, or takes it off while the customer is in the editor
     function apply() {
-      if (mode === 'editor') { if (cur || atPay) choose(false); return; }
-      if (cur) { choose(true); if (!write(cur.token)) { cur = null; atPay = true; fail('ההערות ארוכות מדי ואין מקום לקישור לקובץ. קצרו אותן וצרפו שוב, או צרפו בדף התשלום.'); paint(); } }
-      else if (atPay) choose(true);
+      var r = ready();
+      if (mode === 'editor') { if (r.length || atPay) choose(0); return; }
+      if (atPay) { write(''); return choose(1); }
+      choose(r.length);
+      if (!write(r.length ? r[0].token : '')) { list.forEach(drop); list = []; atPay = true; choose(1); fail('ההערות ארוכות מדי ואין מקום לקישור לקובץ. קצרו אותן וצרפו שוב, או צרפו בדף התשלום.'); paint(); return; }
+      group();
     }
-    function clear() { if (busy) { busy.abort(); busy = null; } cur = null; atPay = false; choose(false); write(''); err.hidden = true; if (thumb) URL.revokeObjectURL(thumb); thumb = ''; paint(); }
+    function drop(f) { if (f.x) { var x = f.x; f.x = null; x.abort(); } if (f.thumb) URL.revokeObjectURL(f.thumb); f.thumb = ''; }
 
     function loadImg(url) { return new Promise(function (ok, no) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = no; im.src = url; }); }
     function script(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
@@ -446,44 +476,58 @@
         return (window.heic2any ? Promise.resolve() : script('https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js')).then(function () { return window.heic2any({ blob: f, toType: 'image/jpeg', quality: .92 }); }).then(function (b) { return draw(Array.isArray(b) ? b[0] : b); });
       });
     }
-    function send(f) {
-      if (busy) busy.abort();
-      err.hidden = true; atPay = false; cur = null; write(''); choose(false);
-      var x = busy = new XMLHttpRequest(); fill.style.width = '4%';
-      if (thumb) URL.revokeObjectURL(thumb); thumb = ''; paint(); pic.textContent = '';
-      prepare(f).then(function (b) {
-        if (busy !== x) return;
-        if (!/pdf/i.test(b.type) && !/\.(pdf|ai)$/i.test(f.name)) { thumb = URL.createObjectURL(b); paint(); } else paint();
-        if (b.size > 12 * 1024 * 1024) { busy = null; paint(); return fail('הקובץ גדול מדי (עד 12 מגה). שלחו קובץ קטן יותר, או צרפו בדף התשלום.'); }
-        var bad = function () { if (busy !== x) return; busy = null; paint(); fail(x.status === 415 ? 'אי אפשר לפתוח את הקובץ הזה. צרפו תמונה או PDF.' : 'הקובץ לא עלה. בדקו את החיבור ונסו שוב.'); };
-        x.open('POST', API_BASE + '/api/files?product=' + encodeURIComponent(productId()) + '&name=' + encodeURIComponent(f.name || 'photo'));
+    function send(file, use, old) {
+      var f = { use: use, name: '', thumb: '', token: '', x: new XMLHttpRequest(), pct: 4 }, x = f.x, at = old ? list.indexOf(old) : -1;
+      want = { use: use, old: null }; err.hidden = ask.hidden = true; atPay = false;
+      if (at >= 0) { drop(old); list[at] = f; } else list.push(f);
+      paint(); apply();
+      var end = function (text) { if (f.x !== x) return; f.x = null; list.splice(list.indexOf(f), 1); drop(f); paint(); apply(); fail(text); };
+      prepare(file).then(function (b) {
+        if (f.x !== x) return;
+        if (!/pdf/i.test(b.type) && !/\.(pdf|ai)$/i.test(file.name)) { f.thumb = URL.createObjectURL(b); paint(); }
+        if (b.size > 12 * 1024 * 1024) return end('הקובץ גדול מדי (עד 12 מגה). שלחו קובץ קטן יותר, או צרפו בדף התשלום.');
+        var bad = function () { end(x.status === 415 ? 'אי אפשר לפתוח את הקובץ הזה. צרפו תמונה או PDF.' : 'הקובץ לא עלה. בדקו את החיבור ונסו שוב.'); };
+        x.open('POST', API_BASE + '/api/files?product=' + encodeURIComponent(productId()) + '&use=' + use + '&name=' + encodeURIComponent(file.name || 'photo'));
         x.setRequestHeader('content-type', 'application/octet-stream'); x.timeout = 120000;
-        x.upload.onprogress = function (e) { if (e.lengthComputable) fill.style.width = Math.max(4, Math.round(96 * e.loaded / e.total)) + '%'; };
+        x.upload.onprogress = function (e) { if (e.lengthComputable) { f.pct = Math.max(4, Math.round(96 * e.loaded / e.total)); if (f.fill) f.fill.style.width = f.pct + '%'; } };
         x.onerror = x.ontimeout = bad;
         x.onload = function () {
           var j = null; try { j = JSON.parse(x.responseText); } catch (e) { /* not ours */ }
           if (x.status !== 200 || !j || !/^[A-Za-z0-9]{20}$/.test(j.token || '')) return bad();
-          if (busy !== x) return;
-          busy = null; cur = { token: j.token, name: f.name && !/^image\.\w+$/i.test(f.name) ? f.name : (j.kind === 'pdf' ? 'קובץ PDF' : 'תמונה') }; paint(); apply();
+          if (f.x !== x) return;
+          f.x = null; f.token = j.token; f.name = file.name && !/^image\.\w+$/i.test(file.name) ? file.name : (j.kind === 'pdf' ? 'קובץ PDF' : ''); paint(); apply();
         };
         x.send(b);
-      }).catch(function () { if (busy !== x) return; busy = null; paint(); fail('אי אפשר לפתוח את הקובץ הזה. צרפו תמונה או PDF.'); });
+      }).catch(function () { end('אי אפשר לפתוח את הקובץ הזה. צרפו תמונה או PDF.'); });
     }
-    var pick = function () { inp.value = ''; inp.click(); };
-    add.onclick = pick; inp.onchange = function () { if (inp.files && inp.files[0]) send(inp.files[0]); };
+    function open(use, old) { want = { use: use, old: old || null }; ask.hidden = true; inp.value = ''; inp.click(); }
+    // a second one of the same kind, or no room for another: swap or add?
+    function add(use) {
+      var same = list.filter(function (f) { return f.use === use; }), more = list.length < tiers.length, old = same[same.length - 1] || list[list.length - 1];
+      if (more && !same.length) return open(use);
+      ask.querySelector('b').textContent = same.length ? 'כבר צירפתם ' + WHAT[use] + '. מה לעשות?' : 'אפשר לצרף ' + (tiers.length > 1 ? 'עד ' + tiers.length + ' קבצים' : 'קובץ אחד') + '. להחליף את ה' + WHAT[old.use] + '?';
+      var s = $('[data-f="askswap"]'), m = $('[data-f="askmore"]'); s.textContent = 'להחליף את ה' + WHAT[old.use]; s.onclick = function () { open(use, old); };
+      m.hidden = !more; m.textContent = 'להוסיף ' + (use === 'photo' ? 'תמונה נוספת' : 'לוגו נוסף') + (plus(list.length + 1) ? ' · ' + plus(list.length + 1) : ''); m.onclick = function () { open(use); };
+      ask.hidden = false;
+    }
+    inp.onchange = function () { if (inp.files && inp.files[0] && want) send(inp.files[0], want.use, want.old && list.indexOf(want.old) >= 0 ? want.old : null); };
     box.addEventListener('click', function (e) {
-      var b = e.target.closest && e.target.closest('[data-f]'), a = b && b.getAttribute('data-f'); if (!a) return;
-      if (a === 'swap' || a === 'again') pick(); else if (a === 'del') clear(); else { err.hidden = true; atPay = true; paint(); apply(); }
+      var n = e.target.closest && e.target.closest('[data-add]'); if (n) return add(n.getAttribute('data-add'));
+      var b = e.target.closest && e.target.closest('[data-f]'), a = b && b.getAttribute('data-f'), f = b && list[Number(b.getAttribute('data-i'))]; if (!a) return;
+      if (a === 'swap') open(f.use, f); else if (a === 'again') open(want ? want.use : 'logo');
+      else if (a === 'askno') ask.hidden = true;
+      else if (a === 'del') { ask.hidden = err.hidden = true; if (atPay) { atPay = false; choose(0); } else { list.splice(list.indexOf(f), 1); drop(f); } paint(); apply(); }
+      else if (a === 'pay') { list.forEach(drop); list = []; err.hidden = true; atPay = true; paint(); apply(); }
     });
     if (sel.value !== '0') atPay = true;      // chosen before we got here
     paint();
     document.addEventListener('click', function (e) {
       var a = e.target && e.target.closest && e.target.closest('#BtnAddToBasket_Anchor, .CSS_BtnAddToBasket_Anchor');
       if (!a || !form.contains(a)) return;
-      if (busy && mode !== 'editor') { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); name.textContent = 'רגע, הקובץ עוד עולה…'; box.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      if (busy() && mode !== 'editor') { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); fail('רגע, הקובץ עוד עולה…', true); setTimeout(function () { if (!busy()) return; err.hidden = true; }, 3000); box.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       apply();
     }, true);
-    fileUi = { mode: function (m) { mode = m; if (m !== 'editor') apply(); else if (cur || atPay) { choose(false); if (link && /קובץ של הלקוח/.test(link.value)) write(''); } } };
+    fileUi = { mode: function (m) { mode = m; if (m !== 'editor') apply(); else if (ready().length || atPay) { choose(0); if (link && /קובץ של הלקוח/.test(link.value)) write(''); } } };
   }
 
   window.DHEditorLoader = VER;
