@@ -419,7 +419,7 @@
         const els = [...form.querySelectorAll('select.clsSelectChooseProduct, ul.clsUlChooseProduct')]
           .filter(el => isImg(el.getAttribute('property_name')));
         for (const el of els) {
-          const items = el.tagName === 'SELECT' ? [...el.options] : [...el.querySelectorAll('li.clsLIChooseProduct')];
+          const items = el.tagName === 'SELECT' ? [...new Set([...el.options, ...(el.__dhMany || [])])] : [...el.querySelectorAll('li.clsLIChooseProduct')];
           const many = x => +((/^\s*([2-9])\s*קבצים/.exec(x.textContent || '') || [])[1] || 0);     // "2 קבצים …": the price for two
           const paid = items.find(x => /₪\s?\d|\d\s?₪/.test(x.textContent || '') && !many(x));
           if (paid) {
@@ -434,7 +434,10 @@
       // the site's choice (and price) for this many pictures
       setPictures(opt, n) {
         const t = opt.tiers[Math.min(n, opt.tiers.length) - 1].item;
-        if (opt.el.tagName === 'SELECT') { if (opt.el.value !== t.value) { opt.el.value = t.value; fire(opt.el); } } else if (!t.classList.contains('clsSelected')) t.click();
+        if (opt.el.tagName === 'SELECT') {
+          if (opt.el.value !== t.value) { if (t.parentNode !== opt.el) opt.el.appendChild(t); opt.el.value = t.value; fire(opt.el); }
+          for (const o of opt.el.__dhMany || []) if (o !== t) o.remove();       // the loader keeps them aside
+        } else if (!t.classList.contains('clsSelected')) t.click();
       },
 
       checkedSymbols: () => symBoxes().filter(cb => cb.checked).map(symLabel),
@@ -527,6 +530,9 @@
         }
       },
       exit() {
+        // by hand only one file can be attached (at checkout)
+        const io = this.imageOption();
+        if (io && io.el.__dhMany) { if (io.el.__dhMany.includes(io.el.selectedOptions[0])) this.setPictures(io, 1); io.el.__dhMany.forEach(o => o.remove()); }
         while (hidden.length) { const h = hidden.pop(); h.el.style.display = h.display; }
       },
 
@@ -2922,10 +2928,10 @@
         E.iReplace.addEventListener('click', () => { replaceObj = activeModel(); pickKind = (replaceObj && replaceObj.kind) || 'logo'; E.imgFile.value = ''; E.imgFile.click(); });
         if (aiPic) {
           root.classList.add('dhe-two-pics');
-          E.btnAddImg.textContent = '+ לוגו'; E.btnAddPhoto.textContent = '+ תמונה';
-          const plus = picPrice(1);
+          const plus = picPrice(1), face = t => `<span>+ ${t}</span>` + (plus ? `<small>+${plus}</small>` : '');
+          E.btnAddImg.innerHTML = face('לוגו'); E.btnAddPhoto.innerHTML = face('תמונה');
           E.btnAddImg.setAttribute('aria-label', 'הוספת סמל אישי או לוגו חברה' + (plus ? ', ' + plus : '')); E.btnAddPhoto.setAttribute('aria-label', 'הוספת תמונה של אדם או אנשים' + (plus ? ', ' + plus : ''));
-          E.picNote.textContent = `לוגו / סמל אישי או תמונת אנשים${plus ? `: תוספת ${plus} לקובץ` : ''}. מוכן לחריטה בעזרת שירות AI חיצוני.`;
+          E.picNote.textContent = 'לוגו או סמל אישי, תמונה של אנשים. מוכן לחריטה בעזרת שירות AI חיצוני.';
           E.btnAddPhoto.hidden = E.picNote.hidden = false;
           E.btnAddPhoto.addEventListener('click', () => pick('photo'));
           E.picAgain.addEventListener('click', () => { const o = activeModel(); if (o) preparePicture(o); });

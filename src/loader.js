@@ -507,7 +507,21 @@
     }, true);
   }
 
-  function go() { setTimeout(reportProduct, 1500); watchPreviewFont(); try { setupFile(); } catch (e) { /* the shop's own option stays */ } findBgs(start); }
+  // "2 קבצים", "3 קבצים": המחיר לכמה קבצים. רק העורך בוחר בהם, כי בדף התשלום
+  // מעלים קובץ אחד. לכן הם יוצאים מהרשימה ונשמרים בצד עבור העורך.
+  function asideMany() {
+    var sels = document.querySelectorAll('select.clsSelectChooseProduct');
+    for (var i = 0; i < sels.length; i++) {
+      if (!/צירוף.*(תמונה|לוגו)/.test(sels[i].getAttribute('property_name') || '')) continue;
+      var out = [].slice.call(sels[i].options).filter(function (o) { return /^\s*[2-9]\s*קבצים/.test(o.textContent || ''); });
+      if (!out.length) continue;
+      sels[i].__dhMany = out;
+      if (out.indexOf(sels[i].selectedOptions[0]) !== -1) sels[i].value = '0';
+      out.forEach(function (o) { o.parentNode.removeChild(o); });
+    }
+  }
+
+  function go() { try { asideMany(); } catch (e) { /* stays in the list */ } setTimeout(reportProduct, 1500); watchPreviewFont(); try { setupFile(); } catch (e) { /* the shop's own option stays */ } findBgs(start); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
   else go();
 }());

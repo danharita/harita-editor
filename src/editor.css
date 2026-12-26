@@ -376,8 +376,10 @@
 .dhe .dhe-pic-note[hidden], .dhe .dhe-pic[hidden], .dhe .dhe-pic [hidden] { display: none; }
 .dhe .dhe-pic { display: flex; flex-wrap: wrap; gap: 8px; }
 .dhe .dhe-pic .dhe-btn { flex: 1 1 auto; min-height: 44px; }
-.dhe.dhe-two-pics .dhe-toolbar { flex-wrap: wrap; gap: 6px; overflow: visible; }
-.dhe.dhe-two-pics .dhe-toolbar > .dhe-btn { flex: 1 1 0; min-width: max-content; min-height: 44px; padding: 0 5px; font-size: 14.5px; white-space: nowrap; }
+.dhe.dhe-two-pics .dhe-toolbar { flex-wrap: wrap; align-items: stretch; gap: 6px; overflow: visible; }
+.dhe.dhe-two-pics .dhe-toolbar > .dhe-btn:has(small) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.2; }
+.dhe.dhe-two-pics .dhe-toolbar > .dhe-btn small { font-size: 12px; font-weight: 600; color: #7a5c22; }
+.dhe.dhe-two-pics .dhe-toolbar > .dhe-btn { flex: 1 1 0; min-width: max-content; min-height: 48px; padding: 0 5px; font-size: 14.5px; white-space: nowrap; }
 .dhe.dhe-two-pics .dhe-toolbar > [data-el="btnAddImg"] { position: relative; margin-inline-start: 13px; }
 .dhe.dhe-two-pics .dhe-toolbar > [data-el="btnAddImg"]::before { content: ""; position: absolute; inset-block: 7px; inset-inline-start: -11px; width: 1px; background: #b9ad97; pointer-events: none; }
 .dhe .dhe-pic-ask { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--surface); border: 1px solid var(--accent); border-radius: 12px; padding: 12px; box-sizing: border-box; }
