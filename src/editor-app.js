@@ -670,7 +670,7 @@
     <button class="dhe-btn" data-el="btnAddImg" type="button" hidden>+ לוגו / תמונה</button>
     <button class="dhe-btn" data-el="btnAddPhoto" type="button" hidden>+ תמונה של אנשים</button>
     <div class="dhe-pic-ask" data-el="picAsk" role="group" aria-live="polite" hidden><b data-el="askSay"></b><button class="dhe-btn" data-el="askSwap" type="button"></button><button class="dhe-btn" data-el="askMore" type="button"></button><button class="dhe-btn" data-el="askNo" type="button">ביטול</button></div>
-    <small class="dhe-pic-note" data-el="picNote" hidden>התמונה מוכנה לחריטה בעזרת שירות AI חיצוני (OpenAI)</small>
+    <small class="dhe-pic-note" data-el="picNote" hidden>התמונה מוכנה לחריטה בעזרת שירות AI חיצוני</small>
     <input type="file" data-el="imgFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
   </div>
   <section class="dhe-panel" data-el="symPanel" aria-label="בחירת סמל" hidden>
@@ -2925,7 +2925,7 @@
           E.btnAddImg.textContent = '+ לוגו'; E.btnAddPhoto.textContent = '+ תמונה';
           const plus = picPrice(1);
           E.btnAddImg.setAttribute('aria-label', 'הוספת סמל אישי או לוגו חברה' + (plus ? ', ' + plus : '')); E.btnAddPhoto.setAttribute('aria-label', 'הוספת תמונה של אדם או אנשים' + (plus ? ', ' + plus : ''));
-          E.picNote.textContent = `לוגו / סמל אישי או תמונת אנשים${plus ? `: תוספת ${plus} לקובץ` : ''}. מוכן לחריטה בשירות AI חיצוני (OpenAI).`;
+          E.picNote.textContent = `לוגו / סמל אישי או תמונת אנשים${plus ? `: תוספת ${plus} לקובץ` : ''}. מוכן לחריטה בעזרת שירות AI חיצוני.`;
           E.btnAddPhoto.hidden = E.picNote.hidden = false;
           E.btnAddPhoto.addEventListener('click', () => pick('photo'));
           E.picAgain.addEventListener('click', () => { const o = activeModel(); if (o) preparePicture(o); });
