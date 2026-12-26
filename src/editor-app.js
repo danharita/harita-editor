@@ -687,8 +687,6 @@
   <section class="dhe-panel dhe-panel-hint" data-el="panelEmpty"><p class="dhe-hint">הקישו על הטקסט שעל המוצר כדי לכתוב ולערוך אותו. גררו בכל מקום על התמונה כדי להזיז, וצבטו בשתי אצבעות כדי לשנות גודל.</p></section>
   <section class="dhe-panel" data-el="panelText" hidden>
     <h2>טקסט</h2>
-    ${studio ? `<div class="dhe-arc" role="group" aria-label="קשת"><div class="dhe-seg"><button type="button" data-arc="">ישר</button><button type="button" data-arc="top" aria-label="קשת למעלה">קשת ⌒</button><button type="button" data-arc="bottom" aria-label="קשת למטה">קשת ⌣</button></div><span data-el="arcSet" hidden><span class="dhe-seg" role="group" aria-label="מיקום הכיתוב ביחס לקוטר"><button type="button" data-fit="out">בחוץ</button><button type="button" data-fit="in">בפנים</button></span><label>קוטר<input data-el="arcD" inputmode="decimal" autocomplete="off" aria-label="קוטר בסנטימטרים">ס"מ</label><small data-el="arcInfo" hidden></small></span></div>
-    <div class="dhe-space"><label title="לחיצה כפולה מחזירה לרווח הרגיל">רווח אותיות<input type="range" data-el="spL" min="-8" max="60" step="1" value="0"></label><label data-el="spLineRow" title="לחיצה כפולה מחזירה לרווח הרגיל">רווח שורות<input type="range" data-el="spH" min="70" max="220" step="5" value="115"></label></div>` : ''}
     <div class="dhe-fonts" data-el="fontChips" role="group" aria-label="גופן"></div>
     ${fontScrollBar()}
     <button class="dhe-btn dhe-more-btn" data-el="btnMoreFonts" type="button" aria-expanded="false">עוד גופנים</button>
@@ -696,18 +694,20 @@
       <div class="dhe-more-tabs" data-el="moreTabs" role="group" aria-label="שפת הגופן"><button type="button" data-lang="he">עברית</button><button type="button" data-lang="en">English</button><button type="button" data-lang="ru" aria-label="רוסית">Рус</button><button type="button" data-lang="ar" aria-label="ערבית">عربي</button><button type="button" data-close="1">סגירה</button></div>
       <div class="dhe-more-grid" data-el="moreGrid" role="group" aria-label="עוד גופנים"></div>
     </div>
+    ${studio ? `<details class="dhe-fold" data-el="foldText"><summary>קשת וריווח</summary><div class="dhe-arc" role="group" aria-label="קשת"><div class="dhe-seg"><button type="button" data-arc="">ישר</button><button type="button" data-arc="top" aria-label="קשת למעלה">קשת ⌒</button><button type="button" data-arc="bottom" aria-label="קשת למטה">קשת ⌣</button></div><span data-el="arcSet" hidden><span class="dhe-seg" role="group" aria-label="מיקום הכיתוב ביחס לקוטר"><button type="button" data-fit="out">בחוץ</button><button type="button" data-fit="in">בפנים</button></span><label>קוטר<input data-el="arcD" inputmode="decimal" autocomplete="off" aria-label="קוטר בסנטימטרים">ס"מ</label><small data-el="arcInfo" hidden></small></span></div>
+    <div class="dhe-space"><label title="לחיצה כפולה מחזירה לרווח הרגיל">רווח אותיות<input type="range" data-el="spL" min="-8" max="60" step="1" value="0"></label><label data-el="spLineRow" title="לחיצה כפולה מחזירה לרווח הרגיל">רווח שורות<input type="range" data-el="spH" min="70" max="220" step="5" value="115"></label></div></details>` : ''}
   </section>
   <section class="dhe-panel" data-el="panelImg" hidden>
     ${studio ? `<div class="dhe-ai" data-el="aiRow"><button class="dhe-btn primary" data-ai="photo" type="button">תמונה לאיור · AI</button><button class="dhe-btn primary" data-ai="logo" type="button">ניקוי לוגו · AI</button><button class="dhe-btn" data-el="aiBack" type="button" hidden>חזרה למקור</button></div>
-    <div class="dhe-dim"><label>רוחב<input data-el="dimW" inputmode="decimal" autocomplete="off" aria-label="רוחב הקובץ בסנטימטרים"></label><button type="button" class="dhe-lock" data-el="dimLock" aria-pressed="true" title="שמירת הפרופורציה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.700 1.700"/><path d="M14 11a5 5 0 0 0-7.500-.5l-3 3a5 5 0 0 0 7 7l1.700-1.700"/></svg></button><label>גובה<input data-el="dimH" inputmode="decimal" autocomplete="off" aria-label="גובה הקובץ בסנטימטרים">ס"מ</label><label data-el="fillRow" hidden title="בלי מילוי: רק הקווים, בדיוק כמו בקובץ"><input type="checkbox" data-el="vecFill">מילוי</label></div>
-    <div class="dhe-ink" data-el="inkRow"><label>דק<input type="range" min="0" max="100" step="2" value="50" data-el="inkDark" aria-label="עובי הקווים">עבה</label><label><input type="checkbox" data-el="inkInv">היפוך</label></div>` : `<h2>הלוגו / התמונה שלכם</h2>
+    <details class="dhe-fold" data-el="foldImg"><summary>מידות ועובי הקווים</summary><div class="dhe-dim"><label>רוחב<input data-el="dimW" inputmode="decimal" autocomplete="off" aria-label="רוחב הקובץ בסנטימטרים"></label><button type="button" class="dhe-lock" data-el="dimLock" aria-pressed="true" title="שמירת הפרופורציה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.700 1.700"/><path d="M14 11a5 5 0 0 0-7.500-.5l-3 3a5 5 0 0 0 7 7l1.700-1.700"/></svg></button><label>גובה<input data-el="dimH" inputmode="decimal" autocomplete="off" aria-label="גובה הקובץ בסנטימטרים">ס"מ</label><label data-el="fillRow" hidden title="בלי מילוי: רק הקווים, בדיוק כמו בקובץ"><input type="checkbox" data-el="vecFill">מילוי</label></div>
+    <div class="dhe-ink" data-el="inkRow"><label>דק<input type="range" min="0" max="100" step="2" value="50" data-el="inkDark" aria-label="עובי הקווים">עבה</label><label><input type="checkbox" data-el="inkInv">היפוך</label></div></details>` : `<h2>הלוגו / התמונה שלכם</h2>
     <p class="dhe-hint" data-el="picSay">המעצב שלנו יכין את הקובץ לחריטה ויאשר אותו איתכם לפני הביצוע. כאן קובעים את הגודל והמיקום.</p>
     <div class="dhe-pic" data-el="picRow" hidden><button class="dhe-btn" data-el="picAgain" type="button"></button><button class="dhe-btn" data-el="picHand" type="button">שהמעצב יכין לי</button></div>`}
   </section>
   <div class="dhe-issues" data-el="issues" hidden aria-live="polite"></div>
   ${studio ? `<div class="dhe-save dhe-studio-save">
     <button class="dhe-btn primary dhe-save-btn" data-dl="dxf" type="button" title="קובץ DXF לחריטה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg><span>הורד עיצוב</span></button>
-    <button class="dhe-btn" data-dl="jpg" type="button" aria-label="תמונה ללקוח">תמונה</button><button class="dhe-btn" data-dl="svg" type="button">SVG</button><button class="dhe-btn" data-el="btnReset" type="button">דף חדש</button>
+    <details class="dhe-menu" data-el="saveMenu"><summary class="dhe-btn" aria-label="עוד אפשרויות">⋯</summary><div><button data-dl="jpg" type="button">הורדת תמונה</button><button data-dl="svg" type="button">הורדת SVG</button><button data-el="btnReset" type="button">להתחיל מחדש</button></div></details>
   </div>` : ''}
   <div class="dhe-save"${studio ? ' hidden style="display:none"' : ''}>
     <button class="dhe-btn primary dhe-save-btn" data-el="btnSave" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg><span>אישור סופי של העיצוב</span></button>
@@ -1431,7 +1431,7 @@
         const empties = desk ? [] : cur().objects.filter(o => o.type === 'text' && !o.text.trim());
         if (desk && !cur().objects.some(o => o.type !== 'text' || o.text.trim())) {
           c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = 'rgba(107,100,90,0.75)'; c.font = `${Math.min(17 * px, A.w * 0.075)}px system-ui, sans-serif`;
-          c.fillText('כתבו טקסט, או גררו לכאן לוגו או DXF', A.w / 2, A.h / 2);
+          c.fillText('לחצו "+ טקסט", או גררו לכאן לוגו או DXF', A.w / 2, A.h / 2);
         }
         c.setLineDash([5 * px, 4 * px]); c.lineWidth = 1.6 * px; c.strokeStyle = 'rgba(143,111,51,0.85)';
         for (const o of empties) {
@@ -1568,10 +1568,9 @@
       const t = deskText();
       if (!editingId) { E.editTa.value = t ? t.text : ''; if (t) E.editTa.style.fontFamily = `"dh-${t.font}", system-ui, sans-serif`; fitEditBox(); }
       if (!o || o.type !== 'text') { if (t) { if (E.fontChips.children.length) updateFontChips(t); else buildFontChips(t); } }
-      if (o && o.type === 'symbol') pickId = o.id; else pickId = null;
-      markPicked();
     }
     function deskFonts(o) {                    // the list follows the language being typed
+      if (E.moreFonts.hidden) return;
       const tab = scriptOf(o.text) || (hasHebrew(o.text) || !/[A-Za-z]/.test(o.text) ? 'he' : 'en');
       if (tab !== deskTab) { deskTab = tab; buildMoreFonts(tab); }
     }
@@ -1611,7 +1610,6 @@
     let moreTab = null, moreSeen = null;
     const hasHebrew = t => /[א-ת]/.test(t || '');
     function toggleMoreFonts(open) {
-      if (desk) return;
       if (open === !E.moreFonts.hidden) return;
       E.moreFonts.hidden = !open;
       // while open, everything between the product and the fonts steps aside
@@ -1728,7 +1726,8 @@
       if (editingId && (!o || o.id !== editingId)) endEdit();
       E.quick.hidden = !o;
       E.panelEmpty.hidden = !!o;
-      E.panelText.hidden = !desk && !(o && o.type === 'text');
+      E.panelText.hidden = !(o && o.type === 'text');
+      if (studio && o && o.type === 'text' && editId !== o.id) E.foldText.open = !!o.arc;
       if (E.panelText.hidden) toggleMoreFonts(false);
       paintImagePanel();
       if (desk) syncDesk(o);
@@ -1741,7 +1740,7 @@
       E.iReplace.hidden = !(o && o.type === 'image');
       E.btnDelete.setAttribute('aria-label', !o ? 'מחיקה' : o.type === 'text' ? 'מחיקת הטקסט' : o.type === 'symbol' ? 'מחיקת הסמל: ' + symLabel(o.symbol) : 'מחיקת הלוגו / התמונה');
       if (o && o.type === 'text') lastTextId = o.id;
-      E.btnAddText.textContent = desk ? '+ עוד טקסט' : !textToReturn() ? '+ טקסט' : o && o.type === 'text' ? '+ עוד טקסט' : 'חזרה לטקסט';
+      E.btnAddText.textContent = desk ? '+ טקסט' : !textToReturn() ? '+ טקסט' : o && o.type === 'text' ? '+ עוד טקסט' : 'חזרה לטקסט';
       E.panelImg.hidden = !(o && o.type === 'image');
       // Selecting/tapping any object collapses the "בחרו סמל" picker grid,
       // so it doesn't linger over the text panel and confuse the customer.
@@ -1800,7 +1799,7 @@
         btn.innerHTML = symIcon(sym);
         // not everyone knows the zodiac signs by sight
         if (cat === 'zodiac') { const n = document.createElement('span'); n.textContent = sym.label.replace('מזל ', ''); btn.appendChild(n); }
-        btn.addEventListener('click', e => { if (desk && e.shiftKey) pickId = null; pickSymbol(sym); });
+        btn.addEventListener('click', () => pickSymbol(sym));
         E.symGrid.appendChild(btn);
       }
       markPicked();
@@ -1810,7 +1809,6 @@
       for (const b of E.symGrid.children) b.setAttribute('aria-pressed', String(!!o && o.symbol === b.dataset.sym));
     }
     function toggleSymbols(open, swapObj) {
-      if (desk) return;
       if (open === !E.symPanel.hidden) return;
       if (open) {
         toggleMoreFonts(false);
@@ -2941,7 +2939,7 @@
       }
       if (studio) {
         const pick = o => { replaceObj = o; E.imgFile.value = ''; E.imgFile.click(); };
-        E.btnAddImg.hidden = false; E.btnAddImg.textContent = desk ? '+ לוגו / תמונה / DXF' : '+ לוגו / DXF';
+        E.btnAddImg.hidden = false; E.btnAddImg.textContent = desk ? '+ לוגו / תמונה' : '+ לוגו / DXF';
         E.btnAddImg.addEventListener('click', () => pick(null));
         E.iReplace.addEventListener('click', () => pick(activeModel()));
         E.imgFile.setAttribute('accept', 'image/*,.dxf,.pdf,.ai');
@@ -3015,23 +3013,24 @@
       if (job) {
         const row = root.querySelector('.dhe-studio-save');
         row.querySelector('[data-dl="svg"]').remove();
-        const dl = row.querySelector('[data-dl="dxf"]'); dl.classList.remove('primary', 'dhe-save-btn'); dl.textContent = 'DXF';
-        E.btnJob = document.createElement('button'); E.btnJob.type = 'button'; E.btnJob.className = 'dhe-btn primary dhe-save-btn'; E.btnJob.textContent = 'שמירת הסקיצה';
+        const dl = row.querySelector('[data-dl="dxf"]'), name = job.saveLabel || 'שמירת הסקיצה'; dl.className = ''; dl.textContent = 'הורדת קובץ DXF'; E.saveMenu.querySelector('div').prepend(dl);
+        E.btnJob = document.createElement('button'); E.btnJob.type = 'button'; E.btnJob.className = 'dhe-btn primary dhe-save-btn'; E.btnJob.textContent = name;
         row.prepend(E.btnJob);
         E.btnJob.addEventListener('click', async () => {
           endEdit();
           const issues = validate();
           renderIssues(issues, true); canvas.requestRenderAll();
-          if (!allObjects().some(o => o.type !== 'text' || o.text.trim())) { toast('הוסיפו טקסט או סמל לפני השמירה'); return; }
+          if (!allObjects().some(o => o.type !== 'text' || o.text.trim())) { toast('הוסיפו טקסט או סמל לפני השליחה'); return; }
           E.btnJob.disabled = true; E.btnJob.textContent = 'שומר…';
           try {
             const files = {};
             for (const f of await buildFiles(job.id)) files[f.name] = await toB64(f.data);
             await job.onSave({ files, work: getWork(), issues: issues.filter(i => i.id).map(i => i.msg), empty: SURFACES.filter(x => !surfaceHasContent(x)).map(plainLabel) });
-          } catch (e) { console.error('[DHEditor]', e); toast((e && e.shown && e.message) || 'השמירה לא הצליחה. נסו שוב.'); } finally { E.btnJob.disabled = false; E.btnJob.textContent = 'שמירת הסקיצה'; }
+          } catch (e) { console.error('[DHEditor]', e); toast((e && e.shown && e.message) || 'השמירה לא הצליחה. נסו שוב.'); } finally { E.btnJob.disabled = false; E.btnJob.textContent = name; }
         });
       }
-      for (const b of all('[data-dl]')) b.addEventListener('click', () => downloadOne(b.dataset.dl, (ctx.studioName && ctx.studioName()) || 'harita-design').catch(e => { console.error('[DHEditor]', e); toast('ההורדה לא הצליחה. נסו שוב.'); }));
+      if (studio) document.addEventListener('click', e => { if (E.saveMenu.open && !E.saveMenu.contains(e.target)) E.saveMenu.open = false; });
+      for (const b of all('[data-dl]')) b.addEventListener('click', () => (E.saveMenu && (E.saveMenu.open = false), 0) || downloadOne(b.dataset.dl, (ctx.studioName && ctx.studioName()) || 'harita-design').catch(e => { console.error('[DHEditor]', e); toast('ההורדה לא הצליחה. נסו שוב.'); }));
       E.btnForMe.addEventListener('click', () => ctx.onClose());
       if (E.btnForMe2) E.btnForMe2.addEventListener('click', () => ctx.onClose());
       if (E.btnReset) E.btnReset.addEventListener('click', () => {
@@ -3042,7 +3041,7 @@
         renderSurface();
         afterChange(true);
         if (ctx.onNew) { ctx.onNew(); toast('דף חדש. Ctrl+Z מחזיר את העיצוב הקודם'); }
-        if (desk) { const t = deskText(); if (t) { selectObj(t); syncPanel(true); E.editTa.focus({ preventScroll: true }); } }
+        E.saveMenu && (E.saveMenu.open = false); syncPanel(true);
       });
       root.addEventListener('keydown', e => {
         const tag = (e.target && e.target.tagName) || '';
@@ -3059,16 +3058,13 @@
       E.panelText.prepend(E.editBox); E.editBox.hidden = false;
       E.panelText.before(E.panelImg);
       E.stageWrap.prepend(E.tabs);
-      E.moreFonts.hidden = false; E.btnMoreFonts.hidden = true; E.symPanel.hidden = false;
-      const tip = document.createElement('p'); tip.className = 'dhe-fine'; tip.textContent = 'סמל אחר מחליף את המסומן. לסמל נוסף: Shift ולחיצה.';
-      E.symTabs.after(tip);
-      E.symPanel.append(root.querySelector('.dhe-settings'));
-      showSymbols();
+      E.panelEmpty.innerHTML = '<p class="dhe-hint">לחצו על טקסט, סמל או תמונה בעיצוב כדי לערוך אותם.<br>גוררים כדי להזיז, ומושכים פינה כדי לשנות גודל.</p>';
     }
 
     async function start() {
       setupCanvas();
       if (desk) layDesk();
+      if (studio) E.saveMenu.querySelector('div').append(root.querySelector('.dhe-settings'));
       const draft = loadDraft();
       if (draft) {
         state.surfaces = draft.surfaces;
@@ -3102,7 +3098,7 @@
       pushHistory();
       if (job) jobBase = JSON.stringify(state.surfaces);
       updateStatus();
-      if (desk) { const t = deskText(); if (t) selectObj(t); syncPanel(true); if (t && !t.text.trim()) E.editTa.focus({ preventScroll: true }); }
+      if (desk) { canvas.discardActiveObject(); syncPanel(true); }
       // the page fields follow the design from the start (a draft may differ
       // from what is in them), and a design saved earlier keeps its code
       syncToPage();
@@ -3139,7 +3135,7 @@
         renderSurface();
         if (mine) afterChange(true); else { hist.stack = []; hist.idx = -1; jobBase = null; afterChange(true); jobBase = JSON.stringify(state.surfaces); }
         const pic = cur().objects.find(o => o.type === 'image');
-        if (pic) { selectObj(pic); syncPanel(true); } else if (desk) { const t = deskText(); if (t) { selectObj(t); syncPanel(true); } }
+        if (pic && !desk) { selectObj(pic); syncPanel(true); }
       },
       // a picture for load(): { blob, name } -> { upl, aspect, name }
       async upload(blob, name) { const b = studio ? await plainPicture(blob) : blob, u = await registerUpload(uid(), name || 'logo', b.type || 'image/png', b, true); return { upl: u.id, aspect: u.h / u.w, name: u.name }; },

@@ -260,7 +260,7 @@
 .dhe .dhe-ink input[type="checkbox"] { width: 18px; height: 18px; }
 /* studio on a computer: the product takes more than half of the screen; text and
    fonts, and symbols, stay open beside it. The page itself never scrolls. */
-.dhe.dhe-desk { grid-template-columns: minmax(0, 1fr) clamp(344px, 24vw, 440px) clamp(226px, 16vw, 320px); grid-template-rows: auto auto minmax(0, 1fr) auto auto; column-gap: 10px; row-gap: 7px; padding: 8px;
+.dhe.dhe-desk { grid-template-columns: minmax(0, 1fr) clamp(350px, 27vw, 430px); grid-template-rows: auto auto minmax(0, 1fr) auto auto; column-gap: 10px; row-gap: 7px; padding: 8px;
   height: calc(100vh - var(--dhe-top, 61px)); min-height: 480px; }
 .dhe.dhe-desk .dhe-stage-wrap .dhe-tabs { justify-self: center; }
 .dhe.dhe-desk .dhe-tabs button { min-height: 32px; font-size: 14.5px; }
@@ -269,9 +269,10 @@
 .dhe.dhe-desk > .dhe-toolbar { grid-row: 1; }
 .dhe.dhe-desk > [data-el="panelImg"] { grid-row: 2; }
 .dhe.dhe-desk > [data-el="panelText"] { grid-row: 3; align-self: start; max-height: 100%; overflow-y: auto; scrollbar-width: thin; }
-.dhe.dhe-desk > [data-el="symPanel"] { grid-column: 3; grid-row: 1 / span 3; align-content: start; overflow-y: auto; scrollbar-width: thin; }
-.dhe.dhe-desk > .dhe-issues { grid-column: 2 / span 2; grid-row: 4; padding: 7px 12px; }
-.dhe.dhe-desk > .dhe-studio-save { grid-column: 2 / span 2; grid-row: 5; margin: 0; padding: 0; border: 0; }
+.dhe.dhe-desk > [data-el="panelEmpty"]:not([hidden]) { grid-row: 2; display: block; border-style: dashed; background: none; }
+.dhe.dhe-desk > [data-el="symPanel"] { grid-row: 2 / span 2; align-self: start; max-height: 100%; align-content: start; overflow-y: auto; scrollbar-width: thin; }
+.dhe.dhe-desk > .dhe-issues { grid-column: 2; grid-row: 4; padding: 7px 12px; }
+.dhe.dhe-desk > .dhe-studio-save { grid-column: 2; grid-row: 5; margin: 0; padding: 0; border: 0; }
 .dhe.dhe-desk .dhe-studio-save .dhe-btn { white-space: nowrap; }
 .dhe.dhe-desk .dhe-toast { left: auto; right: 24px; margin: 0; width: 380px; bottom: 68px; grid-column: 1; }
 /* size, edit, move and undo: one line under the product */
@@ -291,7 +292,12 @@
 .dhe.dhe-desk .dhe-settings .body { font-size: 13px; padding-bottom: 4px; }
 .dhe.dhe-desk .dhe-edit { position: static; }
 .dhe.dhe-desk .dhe-edit textarea { box-shadow: none; font-size: 20px; }
-.dhe.dhe-desk .dhe-edit button, .dhe.dhe-desk [data-el="btnAddSym"], .dhe.dhe-desk [data-el="btnSwapSym"], .dhe.dhe-desk [data-close], .dhe.dhe-desk .dhe-fontscroll { display: none !important; }
+.dhe.dhe-desk .dhe-edit button, .dhe.dhe-desk .dhe-fontscroll, .dhe.dhe-desk .dhe-nudge button:not(.wide) { display: none !important; }
+.dhe.dhe-desk.dhe-sym-open [data-el="panelText"], .dhe.dhe-desk.dhe-sym-open [data-el="panelImg"], .dhe.dhe-desk.dhe-sym-open [data-el="panelEmpty"] { display: none !important; }
+.dhe.dhe-desk.dhe-sym-open .dhe-toolbar, .dhe.dhe-desk.dhe-more-open .dhe-toolbar { display: flex; }
+.dhe.dhe-desk.dhe-sym-open .dhe-acts:not([hidden]), .dhe.dhe-desk.dhe-more-open .dhe-acts:not([hidden]), .dhe.dhe-desk.dhe-more-open .dhe-fonts { display: flex; }
+.dhe.dhe-desk.dhe-more-open .dhe-fonts { display: grid; }
+.dhe.dhe-desk .dhe-more-tabs [data-close] { grid-column: 1 / -1; }
 .dhe.dhe-desk .dhe-panel { padding: 8px; gap: 6px; }
 .dhe.dhe-desk .dhe-font-row { display: contents; }
 .dhe.dhe-desk .dhe-fonts { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 4px; overflow: visible; }
@@ -318,7 +324,7 @@
 /* a narrower screen: the arrow keys and dragging do the moving */
 @media (max-width: 1340px) { .dhe.dhe-desk .dhe-nudge button:not(.wide) { display: none; } }
 /* on a phone: angle and spacing open together with the move buttons */
-@media (max-width: 600px) { .dhe.dhe-studio:not(.dhe-nudge-on) .dhe-turn, .dhe.dhe-studio:not(.dhe-nudge-on) .dhe-space { display: none; } }
+@media (max-width: 600px) { .dhe.dhe-studio:not(.dhe-nudge-on) .dhe-turn { display: none; } }
 /* tall computer screens, customers' page: the pickers open below the usual tools instead of in their place */
 @media (min-width: 901px) and (min-height: 860px) {
   .dhe.dhe-more-open .dhe-fonts { display: grid; }
@@ -385,3 +391,20 @@
 .dhe .dhe-pic-ask { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--surface); border: 1px solid var(--accent); border-radius: 12px; padding: 12px; box-sizing: border-box; }
 .dhe .dhe-pic-ask b { flex: 1 0 100%; font-size: 16px; }
 .dhe .dhe-pic-ask[hidden], .dhe .dhe-pic-ask [hidden] { display: none; }
+
+/* the workshop's page: closed until asked for */
+.dhe .dhe-fold { border-top: 1px solid var(--line); }
+.dhe .dhe-fold summary { min-height: 40px; display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; cursor: pointer; list-style: none; color: var(--muted); }
+.dhe .dhe-fold summary::-webkit-details-marker, .dhe .dhe-menu summary::-webkit-details-marker { display: none; }
+.dhe .dhe-fold summary::after { content: ""; width: 8px; height: 8px; border-left: 2px solid; border-bottom: 2px solid; transform: rotate(-45deg) translate(1px, -1px); margin-inline-start: auto; margin-inline-end: 6px; }
+.dhe .dhe-fold[open] summary::after { transform: rotate(135deg) translate(-3px, 3px); }
+.dhe .dhe-fold[open] > div { margin-bottom: 9px; }
+.dhe .dhe-studio-save { display: flex; gap: 8px; }
+.dhe .dhe-studio-save .dhe-save-btn { flex: 1 1 auto; min-height: 52px; font-size: 18px; }
+.dhe .dhe-menu { position: relative; flex: 0 0 auto; }
+.dhe .dhe-studio-save .dhe-menu > summary { list-style: none; min-width: 54px; padding: 0; min-height: 52px; font-size: 22px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.dhe .dhe-menu > div { position: absolute; bottom: 58px; inset-inline-end: 0; z-index: 20; width: 290px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 6px; display: grid; box-shadow: 0 8px 28px rgba(0,0,0,.2); }
+.dhe .dhe-menu > div > button { border: 0; background: none; text-align: right; padding: 11px 12px; border-radius: 8px; font: inherit; font-size: 15.5px; color: var(--ink); cursor: pointer; }
+.dhe .dhe-menu > div > button:hover { background: var(--accent-soft); }
+.dhe .dhe-menu .dhe-settings { border: 0; background: none; margin: 0; padding: 0 12px; border-top: 1px solid var(--line); border-radius: 0; }
+.dhe .dhe-menu .dhe-settings summary { min-height: 40px; font-size: 14px; font-weight: 400; color: var(--muted); }
