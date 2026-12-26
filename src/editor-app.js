@@ -2998,12 +2998,17 @@
           if (!s || !objs) return;
           state.surfaces[s.key].objects = objs.map(o => (o.type === 'text'
             ? Object.assign(newText(s, o.text, FONTS.some(f => f.id === o.font) ? o.font : DEFAULT_FONT, { cx: o.cx, cy: o.cy }), { sizeMm: round2(o.sizeMm), prefSizeMm: round2(o.sizeMm), lineSpacing: Math.round(o.lineSpacing * 1000) / 1000 }, o.arc ? { arc: Object.assign({}, o.arc, { d: round2(o.arc.d) }) } : {})
-            : { id: uid(), type: 'symbol', symbol: o.symbol, widthMm: round2(o.widthMm), cx: o.cx, cy: o.cy })).filter(o => o.type === 'text' || SYMBOLS.some(x => x.id === o.symbol));
+            : o.type === 'image' ? { id: uid(), type: 'image', upl: o.upl, name: o.name, aspect: o.aspect, widthMm: round2(o.widthMm), cx: o.cx, cy: o.cy }
+            : { id: uid(), type: 'symbol', symbol: o.symbol, widthMm: round2(o.widthMm), cx: o.cx, cy: o.cy })).filter(o => o.type !== 'symbol' || SYMBOLS.some(x => x.id === o.symbol));
+          state.surfaces[s.key].objects.forEach((o, k) => { const q = objs[k]; if (q && q.type === o.type) { if (q.rot) o.rot = q.rot; if (q.stretch) o.sx = q.stretch; if (q.letterSpacing) o.ls = q.letterSpacing; if (q.align) o.align = q.align; } });
         });
         renderSurface();
         if (mine) afterChange(true); else { hist.stack = []; hist.idx = -1; jobBase = null; afterChange(true); jobBase = JSON.stringify(state.surfaces); }
-        if (desk) { const t = deskText(); if (t) { selectObj(t); syncPanel(true); } }
+        const pic = cur().objects.find(o => o.type === 'image');
+        if (pic) { selectObj(pic); syncPanel(true); } else if (desk) { const t = deskText(); if (t) { selectObj(t); syncPanel(true); } }
       },
+      // a picture for load(): { blob, name } -> { upl, aspect, name }
+      async upload(blob, name) { const b = studio ? await plainPicture(blob) : blob, u = await registerUpload(uid(), name || 'logo', b.type || 'image/png', b, true); return { upl: u.id, aspect: u.h / u.w, name: u.name }; },
       resizeArea,
       // studio: another engraving shade, nothing else changes
       setTone(t) {
