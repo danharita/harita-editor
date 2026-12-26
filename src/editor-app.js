@@ -810,6 +810,7 @@
     const studio = !!ctx.studioName;               // the workshop's own page
     const desk = studio && window.innerWidth >= 1180;   // on a computer: everything open all the time
     const IMG_OPT = bridge.imageOption();          // { name, yes, price } or null
+    const ONCE = !studio && IMG_OPT && window.DHLogoOnce && window.DHLogoOnce.on(IMG_OPT.tiers[0].sum) ? window.DHLogoOnce : null;   // a picture is paid once for the order, on its own cart line (loader.js)
     const aiPic = !studio && !!ctx.ai && !!IMG_OPT;   // the customer's picture is prepared for engraving by itself
     const UPL_KEY = 'dh-editor-upl-';
     const job = ctx.job || null;                   // an order the designer works on: kept on the server, not in this browser
@@ -893,17 +894,17 @@
       if (persist) try { uplSet(id, JSON.stringify(d)); } catch (e) { /* too big: until the page is closed */ }
     }
 
-    async function registerUpload(id, name, type, blob, persist) {
+    async function registerUpload(id, name, type, blob, persist, sig) {
       const url = URL.createObjectURL(blob);
       try {
         const img = await loadImg(url);
-        const u = { id, name, type, blob, disp: fitCanvas(img, studio ? 1600 : 900), w: img.naturalWidth, h: img.naturalHeight, ink: {} };
+        const u = { id, name, type, blob, sig, disp: fitCanvas(img, studio ? 1600 : 900), w: img.naturalWidth, h: img.naturalHeight, ink: {} };
         UPLOADS.set(id, u);
         if (persist) {
           // A smaller copy survives a page reload (the draft); best effort.
           try {
             const small = await canvasBlob(fitCanvas(img, 1600), 'image/jpeg', 0.9);
-            uplSet(id, JSON.stringify({ name, type, data: await blobToDataURL(small) }));
+            uplSet(id, JSON.stringify({ name, type, sig, data: await blobToDataURL(small) }));
           } catch (e) { /* storage full — fine, it just won't survive a reload */ }
         }
         return u;
@@ -916,7 +917,7 @@
         if (raw && raw.vec) { registerVec(id, raw, false); return true; }
         if (!raw || !raw.data) return false;
         const blob = await (await fetch(raw.data)).blob();
-        await registerUpload(id, raw.name, blob.type || 'image/jpeg', blob, false);
+        await registerUpload(id, raw.name, blob.type || 'image/jpeg', blob, false, raw.sig);
         return true;
       } catch (e) { return false; }
     }
@@ -2132,7 +2133,7 @@
             blob = await canvasBlob(c, 'image/jpeg', 0.92); type = 'image/jpeg';
           } finally { URL.revokeObjectURL(url); }
         }
-        u = await registerUpload(uid(), file.name || 'logo', type, blob, true);
+        u = await registerUpload(uid(), file.name || 'logo', type, blob, true, ONCE ? await ONCE.sig(file) : undefined);
       } catch (e) { toast('לא הצלחנו לקרוא את הקובץ. נסו קובץ JPG או PNG.'); return; }
       const s = surf(), spot = freeSpot(), A = zoneAt(spot.cx, spot.cy, s), aspect = u.h / u.w;
       let o = target && findObj(target.id);
@@ -2417,7 +2418,8 @@
       // site by hand (to upload at checkout) is left alone.
       const hasImg = imageObjs().length > 0;
       if (IMG_OPT && (hasImg || imgOptTouched)) {
-        if (hasImg) bridge.setPictures(IMG_OPT, imageObjs().length); else bridge.setSideOption(IMG_OPT.name, IMG_OPT.yes, false);
+        if (ONCE) { ONCE.set('editor', imageObjs().map(o => o.src || o.upl).map(k => (UPLOADS.get(k) || {}).sig || k)); bridge.setSideOption(IMG_OPT.name, IMG_OPT.yes, false); }
+        else if (hasImg) bridge.setPictures(IMG_OPT, imageObjs().length); else bridge.setSideOption(IMG_OPT.name, IMG_OPT.yes, false);
         imgOptTouched = hasImg;
       }
       const ready = aiPic && hasImg && imageObjs().every(o => o.src);
@@ -2426,6 +2428,7 @@
         : hasImg
         ? 'בלחיצה על הכפתור אני מאשר/ת את הטקסט, הגופן והמיקום. הלוגו / התמונה שהעליתי יעברו לבדיקת המעצב שלנו, שיכין אותם לחריטה ויאשר איתי לפני הביצוע.'
         : 'בלחיצה על הכפתור אני מאשר/ת שזהו העיצוב הסופי לחריטה — הטקסט, האיות, הגופן והמיקום נכונים, והוא ייחרט בדיוק כפי שהוא נראה כאן, ללא סקיצה נוספת לאישור.';
+      if (ONCE && hasImg) E.saveNote.textContent += ` על הכנת כל לוגו או תמונה משלמים ${IMG_OPT.tiers[0].sum} ₪ פעם אחת בהזמנה, לכל הכמות. נוסף לסל בשורה נפרדת.`;
     }
     let syncTimer = null;
     const scheduleSync = () => { clearTimeout(syncTimer); syncTimer = setTimeout(syncToPage, 400); };
@@ -3158,6 +3161,7 @@
         bridge.setDesignField('');
         // "עצבו בשבילי": the image placed here won't reach the order, so drop the
         // paid option we picked (it comes back if they return to the editor)
+        if (ONCE) ONCE.set('editor', []);
         if (IMG_OPT && imgOptTouched) { bridge.setSideOption(IMG_OPT.name, IMG_OPT.yes, false); imgOptTouched = false; }
         for (const s of SURFACES) bridge.updateDanWrap(s.danWrap, linesOf(s));
         pushHistory();
