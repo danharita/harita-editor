@@ -32,7 +32,6 @@
     { has: () => window.bidi_js, src: CDN + 'bidi-js@1.0.3/dist/bidi.min.js', sri: 'sha384-wQtTdqzwTFhzi4xIX4wrLGvJHshKoK61RCcjZ4lwr/sZBggODJHSpl5bHBcUfeV2' },
     { has: () => window.ClipperLib, src: CDN + 'clipper-lib@6.4.2/clipper.js', sri: 'sha384-oV9/r5hoq7qHFHfbghYwt50E2fe8J20vXRW0eIGQl20k40zMEAhSXMCh9ANASVB9' },
   ];
-  const JSZIP = { has: () => window.JSZip, src: CDN + 'jszip@3.10.1/dist/jszip.min.js', sri: 'sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG' };
 
   // The shared server (Render) that stores the design files and hands the
   // customer a link. Overridable with <script data-dh-api="..."> on the loader.
@@ -721,7 +720,7 @@
       <label><input type="radio" name="dhe-origin" data-el="orCenter" value="center" checked> נקודת האפס של ה-DXF במרכז אזור החריטה</label>
       <label><input type="radio" name="dhe-origin" data-el="orCorner" value="corner"> נקודת האפס בפינה השמאלית התחתונה</label>
       <label><input type="checkbox" data-el="guide" checked> קו מתאר של האזור בשכבה נפרדת (GUIDE)</label>
-      ${studio ? '' : `<p class="dhe-fine">מצב בדיקה: לקוחות לא רואים את הכפתור. בשמירה יורד קובץ ZIP עם קובצי החריטה, והשדות בהזמנה מתמלאים.</p>
+      ${studio ? '' : `<p class="dhe-fine">מצב בדיקה: ככה זה ייראה ללקוחות אחרי שנפתח לכולם. העיצוב נשמר כמו בהזמנה רגילה.</p>
       <button class="dhe-btn" data-el="btnReset" type="button">התחלה מחדש</button>`}
     </div>
   </details>` : ''}
@@ -2719,19 +2718,6 @@
       return j; // { ok, code, view, preview }
     }
 
-    async function downloadZip(id, files) {
-      await loadScript(JSZIP);
-      const zip = new window.JSZip();
-      for (const f of files) zip.file(f.name, f.data);
-      const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `harita-design-${id}.zip`;
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-    }
-
     // With a customer image the designer must check it, so the order says so first.
     // The order field holds ~100 characters: the link already carries the code,
     // so the code is written separately only when there is no link.
@@ -2783,18 +2769,10 @@
         const id = makeId();
         const files = await buildFiles(id);
         window.__dhLastFiles = files;
-        if (test) await downloadZip(id, files);
-        // Store on the server (source of truth for engraving). In test mode a
-        // server hiccup shouldn't block — we already have the ZIP; in live mode
-        // it must succeed, so the order never carries a design we can't produce.
-        let res = null;
-        try {
-          res = await uploadDesign(id, files);
-        } catch (e) {
-          console.error('[DHEditor] upload failed', e);
-          if (!test) throw e;
-          toast('העיצוב נשמר מקומית (השרת לא הגיב).');
-        }
+        // Store on the server (source of truth for engraving). It must succeed, in
+        // test mode too, so an order never carries a design we can't produce
+        // (26.12: a test order went through with no files behind it).
+        const res = await uploadDesign(id, files);
         const finalId = (res && res.code) || id;
         savedSnap = designSnap();
         savedId = finalId;
