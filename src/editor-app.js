@@ -420,15 +420,21 @@
           .filter(el => isImg(el.getAttribute('property_name')));
         for (const el of els) {
           const items = el.tagName === 'SELECT' ? [...el.options] : [...el.querySelectorAll('li.clsLIChooseProduct')];
-          const paid = items.find(x => /₪\s?\d|\d\s?₪/.test(x.textContent || ''));
+          const many = x => +((/^\s*([2-9])\s*קבצים/.exec(x.textContent || '') || [])[1] || 0);     // "2 קבצים …": the price for two
+          const paid = items.find(x => /₪\s?\d|\d\s?₪/.test(x.textContent || '') && !many(x));
           if (paid) {
             const yes = (paid.textContent || '').replace(/\s+/g, ' ').trim();
             const price = (yes.match(/₪\s?[\d,]+|[\d,]+\s?₪/) || [''])[0].replace(/\s/g, '');
             // match the choice by its price — the site's text has odd spacing
-            return { name: el.getAttribute('property_name'), yes: price || yes, label: yes, price, el };
+            return { name: el.getAttribute('property_name'), yes: price || yes, label: yes, price, el, tiers: [paid, ...[2, 3].map(n => items.find(x => many(x) === n && choicePrice(x) > 0))].reduce((a, x, i) => (x && a.length === i ? a.concat({ item: x, sum: choicePrice(x) }) : a), []) };
           }
         }
         return null;
+      },
+      // the site's choice (and price) for this many pictures
+      setPictures(opt, n) {
+        const t = opt.tiers[Math.min(n, opt.tiers.length) - 1].item;
+        if (opt.el.tagName === 'SELECT') { if (opt.el.value !== t.value) { opt.el.value = t.value; fire(opt.el); } } else if (!t.classList.contains('clsSelected')) t.click();
       },
 
       checkedSymbols: () => symBoxes().filter(cb => cb.checked).map(symLabel),
@@ -662,6 +668,9 @@
     <button class="dhe-btn" data-el="btnAddText" type="button">+ טקסט</button>
     <button class="dhe-btn" data-el="btnAddSym" type="button" aria-expanded="false">+ סמל</button>
     <button class="dhe-btn" data-el="btnAddImg" type="button" hidden>+ לוגו / תמונה</button>
+    <button class="dhe-btn" data-el="btnAddPhoto" type="button" hidden>+ תמונה של אנשים</button>
+    <div class="dhe-pic-ask" data-el="picAsk" role="group" aria-live="polite" hidden><b data-el="askSay"></b><button class="dhe-btn" data-el="askSwap" type="button"></button><button class="dhe-btn" data-el="askMore" type="button"></button><button class="dhe-btn" data-el="askNo" type="button">ביטול</button></div>
+    <small class="dhe-pic-note" data-el="picNote" hidden>התמונה מוכנה לחריטה בעזרת שירות AI חיצוני (OpenAI)</small>
     <input type="file" data-el="imgFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
   </div>
   <section class="dhe-panel" data-el="symPanel" aria-label="בחירת סמל" hidden>
@@ -686,7 +695,8 @@
     ${studio ? `<div class="dhe-ai" data-el="aiRow"><button class="dhe-btn primary" data-ai="photo" type="button">תמונה לאיור · AI</button><button class="dhe-btn primary" data-ai="logo" type="button">ניקוי לוגו · AI</button><button class="dhe-btn" data-el="aiBack" type="button" hidden>חזרה למקור</button></div>
     <div class="dhe-dim"><label>רוחב<input data-el="dimW" inputmode="decimal" autocomplete="off" aria-label="רוחב הקובץ בסנטימטרים"></label><button type="button" class="dhe-lock" data-el="dimLock" aria-pressed="true" title="שמירת הפרופורציה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.700 1.700"/><path d="M14 11a5 5 0 0 0-7.500-.5l-3 3a5 5 0 0 0 7 7l1.700-1.700"/></svg></button><label>גובה<input data-el="dimH" inputmode="decimal" autocomplete="off" aria-label="גובה הקובץ בסנטימטרים">ס"מ</label><label data-el="fillRow" hidden title="בלי מילוי: רק הקווים, בדיוק כמו בקובץ"><input type="checkbox" data-el="vecFill">מילוי</label></div>
     <div class="dhe-ink" data-el="inkRow"><label>דק<input type="range" min="0" max="100" step="2" value="50" data-el="inkDark" aria-label="עובי הקווים">עבה</label><label><input type="checkbox" data-el="inkInv">היפוך</label></div>` : `<h2>הלוגו / התמונה שלכם</h2>
-    <p class="dhe-hint">המעצב שלנו יכין את הקובץ לחריטה ויאשר אותו איתכם לפני הביצוע. כאן קובעים את הגודל והמיקום.</p>`}
+    <p class="dhe-hint" data-el="picSay">המעצב שלנו יכין את הקובץ לחריטה ויאשר אותו איתכם לפני הביצוע. כאן קובעים את הגודל והמיקום.</p>
+    <div class="dhe-pic" data-el="picRow" hidden><button class="dhe-btn" data-el="picAgain" type="button"></button><button class="dhe-btn" data-el="picHand" type="button">שהמעצב יכין לי</button></div>`}
   </section>
   <div class="dhe-issues" data-el="issues" hidden aria-live="polite"></div>
   ${studio ? `<div class="dhe-save dhe-studio-save">
@@ -795,6 +805,7 @@
     const studio = !!ctx.studioName;               // the workshop's own page
     const desk = studio && window.innerWidth >= 1180;   // on a computer: everything open all the time
     const IMG_OPT = bridge.imageOption();          // { name, yes, price } or null
+    const aiPic = !studio && !!ctx.ai && !!IMG_OPT;   // the customer's picture is prepared for engraving by itself
     const UPL_KEY = 'dh-editor-upl-';
     const job = ctx.job || null;                   // an order the designer works on: kept on the server, not in this browser
     const jobUpl = new Map(Object.entries((job && job.work && job.work.uploads) || {}));
@@ -974,7 +985,13 @@
         fo._render = function (ctx) {
           const w = this.width, h = this.height;
           if (u && u.vec) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * op; drawVec(ctx, o, u, s.engrave.color, w, 1 / (k * (this.scaleX || 1))); ctx.globalAlpha = ga; }
-          if (ink) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * op; ctx.drawImage(ink, -w / 2, -h / 2, w, h); ctx.globalAlpha = ga; }
+          const busy = picRun.has(o.id);
+          if (ink) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * op * (busy ? 0.35 : 1); ctx.drawImage(ink, -w / 2, -h / 2, w, h); ctx.globalAlpha = ga; }
+          if (busy) {
+            const px = 1 / (k * (this.scaleX || 1)), t = 'מכינים לחריטה…';
+            ctx.save(); ctx.scale(px, px); ctx.font = '600 13px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            const tw = ctx.measureText(t).width + 18; ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.fillRect(-tw / 2, -13, tw, 26); ctx.fillStyle = '#5c4518'; ctx.fillText(t, 0, 1); ctx.restore();
+          }
           ctx.lineWidth = 1 / Math.max(k, 0.01); ctx.setLineDash([3 / k, 2 / k]); ctx.strokeStyle = 'rgba(143,111,51,0.55)';
           ctx.strokeRect(-w / 2, -h / 2, w, h); ctx.setLineDash([]);
         };
@@ -1879,7 +1896,7 @@
 
     // Customer image: one per order (one paid upgrade). `replaceObj` swaps the
     // file of an image already placed, keeping its spot and width.
-    let replaceObj = null;
+    let replaceObj = null, pickKind = 'logo';
     // Studio: a transparent file goes on white, and a white logo made for dark
     // backgrounds turns black, so it is not lost.
     async function plainPicture(file) {
@@ -1917,6 +1934,78 @@
         toast(kind === 'logo' ? 'הלוגו מוכן. בדקו כל אות מול המקור' : 'האיור מוכן');
       } catch (e) { console.error('[DHEditor] convert', e); toast(e.message || 'ההמרה לא הצליחה. נסו שוב'); } finally { clearInterval(tick); converting.delete(o.id); paintImagePanel(); }
     }
+    // ---- the customer's own picture: prepared in the background while they go
+    // on designing. It shows at once; the prepared one takes its place. Slow,
+    // refused or not liked: the shop's designer does it, as always.
+    const PIC_TRIES = 3, PIC_WAIT = 25000;
+    const picMax = aiPic ? IMG_OPT.tiers.length : 1;      // only as many as the site has a price for
+    const picTries = new Map();                // uploaded picture -> attempts
+    const picRun = new Map();                  // object id -> AbortController
+    function picState() { paintPic(); if (canvas) canvas.requestRenderAll(); scheduleSync(); }
+    const picPrice = n => { const t = IMG_OPT.tiers, d = t[n - 1] ? t[n - 1].sum - (n > 1 ? t[n - 2].sum : 0) : 0; return d > 0 ? d + ' ₪' : ''; };    // what picture number n adds
+    // A logo and a photo go side by side. A second one of the same kind (or no
+    // room for another): the customer says whether it replaces or is added.
+    function pickPicture(kind) {
+      const all = imageObjs(), same = all.filter(o => (o.kind || 'logo') === kind), more = all.length < picMax, act = activeModel();
+      const open = to => { E.picAsk.hidden = true; pickKind = kind; replaceObj = to; E.imgFile.value = ''; E.imgFile.click(); };
+      if (more && !same.length) return open(null);
+      const old = same.includes(act) ? act : same[same.length - 1] || all[all.length - 1], what = k => (k === 'photo' ? 'תמונה' : 'לוגו'), k = old.kind || 'logo';
+      E.askSay.textContent = same.length ? `כבר העליתם ${what(k)}. מה לעשות?` : `אפשר ${picMax > 1 ? `עד ${picMax} קבצים` : 'קובץ אחד'} בעיצוב. להחליף את ה${what(k)}?`;
+      E.askSwap.textContent = `להחליף את ה${what(k)}`; E.askSwap.onclick = () => open(old);
+      E.askMore.hidden = !more; E.askMore.textContent = `להוסיף ${kind === 'photo' ? 'תמונה נוספת' : 'לוגו נוסף'}` + (picPrice(all.length + 1) ? ` · ${picPrice(all.length + 1)}` : ''); E.askMore.onclick = () => open(null);
+      E.askNo.onclick = () => { E.picAsk.hidden = true; };
+      E.picAsk.hidden = false; E.picAsk.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+    function stopPicture(id) { const c = picRun.get(id); if (!c) return false; picRun.delete(id); c.abort(); picState(); return true; }
+    async function preparePicture(o) {
+      const srcId = o.src || o.upl, src = UPLOADS.get(srcId), id = o.id, n = picTries.get(srcId) || 0;
+      if (!aiPic || !src || picRun.has(id) || n >= PIC_TRIES) return;
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), PIC_WAIT), mine = () => picRun.get(id) === ctl;
+      picTries.set(srcId, n + 1); picRun.set(id, ctl); picState();
+      try {
+        const r = await fetch(API_BASE + '/api/editor/lineart', { method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ image: fitCanvas(src.disp, 1536).toDataURL('image/jpeg', 0.92), kind: o.kind === 'logo' ? 'logo' : 'photo', w: src.w, h: src.h }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.png) { if (j.error === 'refused') picTries.set(srcId, PIC_TRIES); throw new Error('lineart ' + r.status + ' ' + (j.error || '')); }
+        const c = trimPicture(fitCanvas(await loadImg('data:image/png;base64,' + j.png), 1600));
+        const u = await registerUpload(uid(), src.name, 'image/png', await canvasBlob(c, 'image/png'), true), x = findObj(id);
+        if (!mine() || !x || (x.src || x.upl) !== srcId) return;       // meanwhile saved, deleted or swapped
+        picRun.delete(id);
+        swapPicture(x, u, srcId);
+        toast(x.kind === 'logo' ? 'הלוגו מוכן לחריטה. בדקו שכל האותיות נכונות' : 'התמונה מוכנה לחריטה', 4500);
+      } catch (e) {
+        if (!mine()) return;
+        console.warn('[DHEditor] picture', e && e.message);
+        const x = findObj(id);
+        if (x) toast(x.src ? 'הפעם זה לא הצליח. נשארה התמונה הקודמת' : 'את התמונה הזו המעצב שלנו יכין לחריטה. אפשר להמשיך', 5000);
+      } finally { clearTimeout(timer); if (mine()) picRun.delete(id); picState(); }
+    }
+    function swapPicture(x, u, srcId) {         // same place, inside the same frame
+      const asp = u.h / u.w, w = x.widthMm, h = w * x.aspect;
+      if (srcId) x.src = srcId; else delete x.src;
+      x.upl = u.id; x.aspect = asp; x.widthMm = round2(Math.min(w, h / asp));
+      const s = SURFACES.find(q => state.surfaces[q.key].objects.includes(x));
+      if (s && s.key === state.current) { const on = activeModel(); placeObject(x, { select: !!on && on.id === x.id }); }
+      syncPanel(true); afterChange(true); pruneUploads();
+    }
+    function pictureByHand() {
+      const o = activeModel(); if (!o || o.type !== 'image') return;
+      stopPicture(o.id);
+      const u = o.src && UPLOADS.get(o.src);
+      if (u) swapPicture(o, u, null);
+      paintPic(); toast('המעצב שלנו יכין את התמונה לחריטה');
+    }
+    function paintPic() {
+      const o = activeModel();
+      if (!aiPic || !o || o.type !== 'image') return;
+      const run = picRun.has(o.id), left = PIC_TRIES - (picTries.get(o.src || o.upl) || 0), logo = o.kind === 'logo';
+      E.picSay.textContent = run ? 'מכינים את התמונה לחריטה, זה לוקח כמה שניות. אפשר להמשיך לעצב בינתיים.'
+        : o.src ? (logo ? 'כך הלוגו ייחרט. בדקו שכל האותיות נכונות. המעצב שלנו בודק אותו לפני החריטה.' : 'כך התמונה תיחרט. המעצב שלנו בודק אותה לפני החריטה.')
+          : 'המעצב שלנו יכין את התמונה לחריטה ויאשר אותה איתכם לפני הביצוע. כאן קובעים את הגודל והמיקום.';
+      E.picAgain.textContent = o.src ? 'ניסיון נוסף' : 'להכין עכשיו';
+      E.picAgain.hidden = run || left <= 0; E.picHand.hidden = !run && !o.src;
+      E.picRow.hidden = E.picAgain.hidden && E.picHand.hidden;
+    }
     function trimPicture(c) {
       const W = c.width, H = c.height, p = c.getContext('2d').getImageData(0, 0, W, H).data;
       let x0 = W, y0 = H, x1 = -1, y1 = -1;
@@ -1928,7 +2017,8 @@
     }
     function paintImagePanel() {
       const o = activeModel();
-      if (!studio || !o || o.type !== 'image') return;
+      if (!studio) return paintPic();
+      if (!o || o.type !== 'image') return;
       const run = converting.get(o.id), u = UPLOADS.get(o.upl), vec = !!(u && u.vec);
       E.aiRow.hidden = vec; E.inkRow.hidden = vec; E.fillRow.hidden = !vec; E.vecFill.checked = !!o.fill;
       if (document.activeElement !== E.dimW) E.dimW.value = cm2(o.widthMm);
@@ -2012,8 +2102,8 @@
       if (/\.dwg$/i.test(file.name || '')) { toast('קובץ DWG צריך לשמור כ-DXF לפני הטעינה'); return; }
       if (!/^image\//.test(file.type || '') && !/\.(png|jpe?g|webp|gif)$/i.test(file.name || '')) { toast('אפשר להעלות קובץ תמונה בלבד (JPG או PNG)'); return; }
       if (file.size > 25 * 1024 * 1024) { toast('הקובץ גדול מדי (עד 25MB)'); return; }
-      const target = replaceObj; replaceObj = null;
-      if (!target && imageObjs().length >= (studio ? 8 : 1)) { toast('אפשר לוגו / תמונה אחת. כדי להחליף, בחרו אותה ולחצו "החלפת קובץ".'); return; }
+      const target = replaceObj, kind = pickKind; replaceObj = null;
+      if (!target && imageObjs().length >= (studio ? 8 : picMax)) { toast((picMax > 1 ? `אפשר עד ${picMax} קבצים.` : 'אפשר לוגו / תמונה אחת.') + ' כדי להחליף, בחרו אותה ולחצו "החלפה".'); return; }
       toast('מעלה את הקובץ…');
       let u;
       try {
@@ -2032,22 +2122,38 @@
       const s = surf(), spot = freeSpot(), A = zoneAt(spot.cx, spot.cy, s), aspect = u.h / u.w;
       let o = target && findObj(target.id);
       if (o) {
+        stopPicture(o.id);
+        const home = SURFACES.find(q => state.surfaces[q.key].objects.includes(o));
+        if (home && home.key !== state.current) { endEdit(); state.current = home.key; renderSurface(); }
         o.upl = u.id; o.aspect = aspect; o.name = u.name; delete o.src; delete o.dark; delete o.inv; delete o.fill;
       } else {
-        const widthMm = round2(Math.min(A.w * 0.6, (A.h * 0.7) / aspect));
+        let widthMm = round2(Math.min(A.w * 0.6, (A.h * 0.7) / aspect));
+        // another picture: smaller, where it covers least of what is there
+        if (!studio && cur().objects.some(x => x.type === 'image')) {
+          widthMm = round2(Math.min(A.w * 0.3, (A.h * 0.5) / aspect));
+          const w = widthMm, h = w * aspect, boxes = cur().objects.map(x => foMap.get(x.id)).filter(f => f && !f.dhEmpty).map(f => ({ x: f.left, y: f.top, ...extent(f) }));
+          const over = (x, y) => boxes.reduce((t, q) => t + Math.max(0, Math.min(x + w / 2, q.x + q.w) - Math.max(x - w / 2, q.x - q.w)) * Math.max(0, Math.min(y + h / 2, q.y + q.h) - Math.max(y - h / 2, q.y - q.h)), 0);
+          let best = null;
+          for (const Z of zonesOf()) for (const fx of [0.5, 0.18, 0.82]) for (const fy of [0.5, 0.27, 0.73]) { const x = Z.x + Math.min(Z.w - w / 2, Math.max(w / 2, Z.w * fx)), y = Z.y + Math.min(Z.h - h / 2, Math.max(h / 2, Z.h * fy)), c = over(x, y); if (!best || c < best.c - 0.5) best = { c, x, y }; }
+          if (best) { spot.cx = round2(best.x); spot.cy = round2(best.y); }
+        }
         o = { id: uid(), type: 'image', upl: u.id, name: u.name, aspect, widthMm, ...spot };
         cur().objects.push(o);
       }
+      if (aiPic) o.kind = kind;
       placeObject(o, { select: true });
       syncPanel(true);
       afterChange(true);
       pruneUploads();
-      toast(IMG_OPT && IMG_OPT.price ? `הקובץ נוסף · ${IMG_OPT.price} נוספו להזמנה` : 'הקובץ נוסף');
+      if (aiPic) preparePicture(o);
+      const plus = aiPic ? picPrice(imageObjs().length) : (IMG_OPT && IMG_OPT.price) || '';
+      toast(target ? 'הקובץ הוחלף' : plus ? `הקובץ נוסף · ${plus} נוספו להזמנה` : 'הקובץ נוסף');
     }
 
     function deleteActive() {
       const o = activeModel();
       if (!o) return;
+      stopPicture(o.id);
       if (editingId === o.id) { editingId = null; E.editBox.hidden = true; }
       const fo = foMap.get(o.id);
       cur().objects = cur().objects.filter(x => x.id !== o.id);
@@ -2239,6 +2345,7 @@
         if (s.colors && !state.surfaces[s.key].color && surfaceHasContent(s)) issues.push({ surf: s.key, need: true, msg: `${plainLabel(s)}: בחרו צבע.` });
         if (s.pick && !surfaceHasContent(s)) issues.push({ surf: s.key, need: true, msg: `${plainLabel(s)}: הוסיפו טקסט לחריטה, או בטלו את הבחירה בו למטה.` });
       }
+      if (aiPic && imageObjs().length > picMax) issues.push({ surf: state.current, need: true, msg: `אפשר עד ${picMax === 1 ? 'קובץ אחד' : picMax + ' קבצים'} בעיצוב. מחקו קובץ מיותר.` });
       if (!total) issues.push({ msg: 'הוסיפו טקסט או סמל לפני השמירה.' });
       return issues;
     }
@@ -2295,10 +2402,13 @@
       // site by hand (to upload at checkout) is left alone.
       const hasImg = imageObjs().length > 0;
       if (IMG_OPT && (hasImg || imgOptTouched)) {
-        bridge.setSideOption(IMG_OPT.name, IMG_OPT.yes, hasImg);
+        if (hasImg) bridge.setPictures(IMG_OPT, imageObjs().length); else bridge.setSideOption(IMG_OPT.name, IMG_OPT.yes, false);
         imgOptTouched = hasImg;
       }
-      E.saveNote.textContent = hasImg
+      const ready = aiPic && hasImg && imageObjs().every(o => o.src);
+      E.saveNote.textContent = ready
+        ? 'בלחיצה על הכפתור אני מאשר/ת שזהו העיצוב הסופי לחריטה — הטקסט, האיות, הגופן, המיקום והתמונה כפי שהם נראים כאן. המעצב שלנו יבדוק את התמונה לפני החריטה.'
+        : hasImg
         ? 'בלחיצה על הכפתור אני מאשר/ת את הטקסט, הגופן והמיקום. הלוגו / התמונה שהעליתי יעברו לבדיקת המעצב שלנו, שיכין אותם לחריטה ויאשר איתי לפני הביצוע.'
         : 'בלחיצה על הכפתור אני מאשר/ת שזהו העיצוב הסופי לחריטה — הטקסט, האיות, הגופן והמיקום נכונים, והוא ייחרט בדיוק כפי שהוא נראה כאן, ללא סקיצה נוספת לאישור.';
     }
@@ -2507,13 +2617,16 @@
         files.push({ name: `${id}_${s.fileLabel}.dxf`, data: EE.toDXF(polys, area, { origin, guide, marks, zones, lines }) });
         files.push({ name: `${id}_${s.fileLabel}.svg`, data: EE.toSVG(polys, area, { guide, marks, zones, lines }) });
         files.push({ name: `${id}_${s.fileLabel}_preview.jpg`, data: await previewBlob(s, polys, studio ? [] : objs, lines) });
-        const imgFiles = {};
+        const imgFiles = {}, srcFiles = {}, many = !studio && imageObjs().length > 1; let nth = 0;
+        const light = async q => (many && q.blob.size > 700 * 1024 ? { type: 'image/jpeg', data: await canvasBlob(fitCanvas(await loadImg(await blobToDataURL(q.blob)), 1800), 'image/jpeg', 0.82) } : { type: q.type, data: q.blob });
         for (const o of objs) {
           const u = o.type === 'image' && UPLOADS.get(o.upl);
           if (!u || u.vec || imgFiles[o.id]) continue;
-          const ext = /png/.test(u.type) ? 'png' : 'jpg';
-          imgFiles[o.id] = `${id}_${s.fileLabel}_logo.${ext}`;
-          files.push({ name: imgFiles[o.id], data: u.blob });
+          const name = `${id}_${s.fileLabel}${nth++ ? '_' + nth : ''}`, f = await light(u), ext = q => (/png/.test(q.type) ? 'png' : 'jpg');
+          imgFiles[o.id] = `${name}_logo.${ext(f)}`;
+          files.push({ name: imgFiles[o.id], data: f.data });
+          const from = !studio && o.src && UPLOADS.get(o.src);       // prepared by itself: the original goes along
+          if (from) { const g = await light(from); srcFiles[o.id] = `${name}_source.${ext(g)}`; files.push({ name: srcFiles[o.id], data: g.data }); }
         }
         design.surfaces.push({
           key: s.key, fileLabel: s.fileLabel, areaMm: s.areaMm, zonesMm: s.zonesMm || undefined,
@@ -2521,7 +2634,7 @@
           objects: objs.map(o => o.type === 'text'
             ? { type: 'text', text: o.text, font: o.font, fontLabel: fontLabel(o.font), sizeMm: o.sizeMm, align: o.align, lineSpacing: o.lineSpacing, arc: o.arc, rot: o.rot, stretch: o.sx, letterSpacing: o.ls, cxMm: round2(o.cx), cyMm: round2(o.cy) }
             : o.type === 'image'
-              ? { type: 'image', file: imgFiles[o.id] || null, originalName: o.name || '', widthMm: round2(o.widthMm), heightMm: round2(o.widthMm * o.aspect), cxMm: round2(o.cx), cyMm: round2(o.cy), note: 'קובץ של הלקוח — להכנה ידנית ואישור מול הלקוח' }
+              ? { type: 'image', file: imgFiles[o.id] || null, source: srcFiles[o.id], kind: o.kind, originalName: o.name || '', widthMm: round2(o.widthMm), heightMm: round2(o.widthMm * o.aspect), cxMm: round2(o.cx), cyMm: round2(o.cy), note: srcFiles[o.id] ? 'הוכן לבד ב-AI, הלקוח ראה ואישר — לבדוק מול המקור לפני החריטה' : 'קובץ של הלקוח — להכנה ידנית ואישור מול הלקוח' }
               : { type: 'symbol', symbol: o.symbol, symbolLabel: symLabel(o.symbol), widthMm: o.widthMm, rot: o.rot, stretch: o.sx, cxMm: round2(o.cx), cyMm: round2(o.cy) }),
         });
       }
@@ -2656,6 +2769,8 @@
       E.btnSave.disabled = true;
       setSaveLabel('שומר…');
       try {
+        // approved while the picture is still being prepared: the designer does it
+        for (const id of [...picRun.keys()]) stopPicture(id);
         clearTimeout(syncTimer);
         syncToPage();
         const id = makeId();
@@ -2802,8 +2917,18 @@
       if (IMG_OPT) {
         E.btnAddImg.hidden = false;
         E.btnAddImg.textContent = '+ לוגו/תמונה' + (IMG_OPT.price ? ` ${IMG_OPT.price}` : '');
-        E.btnAddImg.addEventListener('click', () => { replaceObj = null; E.imgFile.value = ''; E.imgFile.click(); });
-        E.iReplace.addEventListener('click', () => { replaceObj = activeModel(); E.imgFile.value = ''; E.imgFile.click(); });
+        const pick = kind => { if (aiPic) return pickPicture(kind); replaceObj = null; E.imgFile.value = ''; E.imgFile.click(); };
+        E.btnAddImg.addEventListener('click', () => pick('logo'));
+        E.iReplace.addEventListener('click', () => { replaceObj = activeModel(); pickKind = (replaceObj && replaceObj.kind) || 'logo'; E.imgFile.value = ''; E.imgFile.click(); });
+        if (aiPic) {
+          const p = IMG_OPT.price ? ` ${IMG_OPT.price}` : '';
+          root.classList.add('dhe-two-pics');
+          E.btnAddImg.textContent = '+ סמל אישי / לוגו חברה' + p; E.btnAddPhoto.textContent = '+ תמונה של אדם / אנשים' + p;
+          E.btnAddPhoto.hidden = E.picNote.hidden = false;
+          E.btnAddPhoto.addEventListener('click', () => pick('photo'));
+          E.picAgain.addEventListener('click', () => { const o = activeModel(); if (o) preparePicture(o); });
+          E.picHand.addEventListener('click', pictureByHand);
+        }
         E.imgFile.addEventListener('change', () => addImageFile(E.imgFile.files && E.imgFile.files[0]));
       }
       if (studio) {
@@ -2952,6 +3077,7 @@
         const objs = state.surfaces[s.key].objects;
         for (const o of objs.filter(x => x.type === 'image')) {
           if (!(await restoreUpload(o.upl))) state.surfaces[s.key].objects = state.surfaces[s.key].objects.filter(x => x !== o);
+          else if (o.src && !studio && !(await restoreUpload(o.src))) delete o.src;
         }
       }
       const used = new Set([DEFAULT_FONT, lastFont]);
@@ -2998,7 +3124,7 @@
           if (!s || !objs) return;
           state.surfaces[s.key].objects = objs.map(o => (o.type === 'text'
             ? Object.assign(newText(s, o.text, FONTS.some(f => f.id === o.font) ? o.font : DEFAULT_FONT, { cx: o.cx, cy: o.cy }), { sizeMm: round2(o.sizeMm), prefSizeMm: round2(o.sizeMm), lineSpacing: Math.round(o.lineSpacing * 1000) / 1000 }, o.arc ? { arc: Object.assign({}, o.arc, { d: round2(o.arc.d) }) } : {})
-            : o.type === 'image' ? { id: uid(), type: 'image', upl: o.upl, name: o.name, aspect: o.aspect, widthMm: round2(o.widthMm), cx: o.cx, cy: o.cy }
+            : o.type === 'image' ? { id: uid(), type: 'image', upl: o.upl, name: o.name, aspect: o.aspect, widthMm: round2(o.widthMm), cx: o.cx, cy: o.cy, ...(o.src ? { src: o.src, dark: 50, inv: false } : {}) }
             : { id: uid(), type: 'symbol', symbol: o.symbol, widthMm: round2(o.widthMm), cx: o.cx, cy: o.cy })).filter(o => o.type !== 'symbol' || SYMBOLS.some(x => x.id === o.symbol));
           state.surfaces[s.key].objects.forEach((o, k) => { const q = objs[k]; if (q && q.type === o.type) { if (q.rot) o.rot = q.rot; if (q.stretch) o.sx = q.stretch; if (q.letterSpacing) o.ls = q.letterSpacing; if (q.align) o.align = q.align; } });
         });
@@ -3359,7 +3485,7 @@
       try {
         if (ctx.job || /"symbol":"[a-z]_/.test(localStorage.getItem('dh-editor-v1:' + bridge.productId) || '')) await ensureIcons();
       } catch (e) { /* the draft is then ignored */ }
-      const editor = createEditor({ SURFACES, bridge, test: !!ctx.test, root, onClose: close, studioName: ctx.studioName, convert: ctx.convert, onNew: ctx.onNew, onSize: ctx.onSize, job: ctx.job });
+      const editor = createEditor({ SURFACES, bridge, test: !!ctx.test, ai: !!ctx.ai, root, onClose: close, studioName: ctx.studioName, convert: ctx.convert, onNew: ctx.onNew, onSize: ctx.onSize, job: ctx.job });
       session.editor = editor;
       await editor.start();
       window.__dhe = editor.debug;

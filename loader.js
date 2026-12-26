@@ -13,13 +13,15 @@
   'use strict';
   var BASE = 'https://danharita.github.io/harita-editor/';
   var API_BASE = 'https://dan-harita-api.onrender.com';  // שרת הקונפיג/עיצובים
-  var VER = '202612261545';           // גרסת הטוען (לבדיקה בקונסול: DHEditorLoader)
+  var VER = '202612261625';           // גרסת הטוען (לבדיקה בקונסול: DHEditorLoader)
   var LIVE = false;              // true = מוצג לכל הלקוחות (בכל המוצרים)
   // מוצרים שהעורך חי עליהם לכל הלקוחות בלי #dhtest (לפי PicID). שאר המוצרים
   // נשארים בפיילוט ומופיעים רק עם #dhtest. להוסיף מוצר = להוסיף את המזהה כאן.
   var LIVE_PRODUCTS = ['2851248', '3008779'];
   // צירוף תמונה/לוגו בדף המוצר במקום בדף התשלום. false = רק במצב בדיקה (#dhtest)
   var FILE_LIVE = false;
+  // הכנת התמונה של הלקוח לחריטה ב-AI בתוך העורך. false = רק במצב בדיקה (#dhtest)
+  var AI_LIVE = false;
   var PREFIX = 'engrave-bg-';
   var TEST_KEY = 'dh-editor-test';
   var DESIGN_FIELD = 'קישור לעיצוב';
@@ -248,7 +250,7 @@
     setMode('choose');
 
     var ctx = {
-      bgs: bgs, test: test, anchor: bar, auto: false,
+      bgs: bgs, test: test, ai: AI_LIVE || test, anchor: bar, auto: false,
       onExit: function () {
         setMode('default');
         bar.scrollIntoView({ behavior: 'smooth', block: 'center' });

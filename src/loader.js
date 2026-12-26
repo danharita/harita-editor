@@ -20,6 +20,8 @@
   var LIVE_PRODUCTS = ['2851248', '3008779'];
   // צירוף תמונה/לוגו בדף המוצר במקום בדף התשלום. false = רק במצב בדיקה (#dhtest)
   var FILE_LIVE = false;
+  // הכנת התמונה של הלקוח לחריטה ב-AI בתוך העורך. false = רק במצב בדיקה (#dhtest)
+  var AI_LIVE = false;
   var PREFIX = 'engrave-bg-';
   var TEST_KEY = 'dh-editor-test';
   var DESIGN_FIELD = 'קישור לעיצוב';
@@ -248,7 +250,7 @@
     setMode('choose');
 
     var ctx = {
-      bgs: bgs, test: test, anchor: bar, auto: false,
+      bgs: bgs, test: test, ai: AI_LIVE || test, anchor: bar, auto: false,
       onExit: function () {
         setMode('default');
         bar.scrollIntoView({ behavior: 'smooth', block: 'center' });

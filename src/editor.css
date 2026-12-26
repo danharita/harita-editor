@@ -370,3 +370,14 @@
 .dhe-pdf-pages button { font: inherit; font-weight: 700; display: grid; gap: 4px; justify-items: center; padding: 8px; border: 1px solid #ddd3bf; border-radius: 10px; background: #fff; cursor: pointer; }
 .dhe-pdf-pages button:hover, .dhe-pdf-pages button:focus-visible { border-color: #8f6f33; }
 .dhe-pdf-pages canvas { max-width: 100%; height: auto; border: 1px solid #eee; }
+
+/* the customer's picture: two buttons, and what happens to it */
+.dhe .dhe-pic-note { flex: 1 0 100%; color: var(--muted); font-size: 12.5px; line-height: 1.3; }
+.dhe .dhe-pic-note[hidden], .dhe .dhe-pic[hidden], .dhe .dhe-pic [hidden] { display: none; }
+.dhe .dhe-pic { display: flex; flex-wrap: wrap; gap: 8px; }
+.dhe .dhe-pic .dhe-btn { flex: 1 1 auto; min-height: 44px; }
+.dhe.dhe-two-pics .dhe-toolbar { flex-wrap: wrap; overflow: visible; }
+.dhe.dhe-two-pics .dhe-toolbar .dhe-btn { flex: 1 1 calc(50% - 8px); padding: 0 6px; font-size: 15px; white-space: nowrap; }
+.dhe .dhe-pic-ask { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--surface); border: 1px solid var(--accent); border-radius: 12px; padding: 12px; box-sizing: border-box; }
+.dhe .dhe-pic-ask b { flex: 1 0 100%; font-size: 16px; }
+.dhe .dhe-pic-ask[hidden], .dhe .dhe-pic-ask [hidden] { display: none; }
