@@ -24,7 +24,7 @@
   var AI_LIVE = false;
   // הכנת לוגו / תמונה נגבית פעם אחת בהזמנה, כשורה נפרדת בסל, ולא מוכפלת בכמות.
   // false = רק במצב בדיקה (#dhtest)
-  var ONCE_LIVE = false;
+  var ONCE_LIVE = true;       // 26.12.2026, באישור דן
   var ONCE_PRODUCT = '3283415', ONCE_PRICE = 50;
   var PREFIX = 'engrave-bg-';
   var TEST_KEY = 'dh-editor-test';

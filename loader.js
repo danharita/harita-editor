@@ -13,7 +13,7 @@
   'use strict';
   var BASE = 'https://danharita.github.io/harita-editor/';
   var API_BASE = 'https://dan-harita-api.onrender.com';  // שרת הקונפיג/עיצובים
-  var VER = '202612262107';           // גרסת הטוען (לבדיקה בקונסול: DHEditorLoader)
+  var VER = '202612262118';           // גרסת הטוען (לבדיקה בקונסול: DHEditorLoader)
   var LIVE = false;              // true = מוצג לכל הלקוחות (בכל המוצרים)
   // מוצרים שהעורך חי עליהם לכל הלקוחות בלי #dhtest (לפי PicID). שאר המוצרים
   // נשארים בפיילוט ומופיעים רק עם #dhtest. להוסיף מוצר = להוסיף את המזהה כאן.
@@ -24,7 +24,7 @@
   var AI_LIVE = false;
   // הכנת לוגו / תמונה נגבית פעם אחת בהזמנה, כשורה נפרדת בסל, ולא מוכפלת בכמות.
   // false = רק במצב בדיקה (#dhtest)
-  var ONCE_LIVE = false;
+  var ONCE_LIVE = true;       // 26.12.2026, באישור דן
   var ONCE_PRODUCT = '3283415', ONCE_PRICE = 50;
   var PREFIX = 'engrave-bg-';
   var TEST_KEY = 'dh-editor-test';
