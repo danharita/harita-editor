@@ -3065,6 +3065,8 @@
       setupCanvas();
       if (desk) layDesk();
       if (studio) E.saveMenu.querySelector('div').append(root.querySelector('.dhe-settings'));
+      // the free page: a new page is an everyday step, so it stays in sight
+      if (studio && !job) { E.btnReset.className = 'dhe-btn dhe-new'; E.btnReset.textContent = 'דף חדש'; E.saveMenu.before(E.btnReset); }
       const draft = loadDraft();
       if (draft) {
         state.surfaces = draft.surfaces;
