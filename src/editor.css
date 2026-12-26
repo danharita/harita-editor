@@ -409,3 +409,9 @@
 .dhe .dhe-menu .dhe-settings { border: 0; background: none; margin: 0; padding: 0 12px; border-top: 1px solid var(--line); border-radius: 0; }
 .dhe .dhe-menu .dhe-settings summary { min-height: 40px; font-size: 14px; font-weight: 400; color: var(--muted); }
 .dhe .dhe-studio-save .dhe-new { flex: 0 0 auto; min-height: 52px; padding: 0 16px; font-size: 16px; }
+/* the workshop's page, in the look of the orders board */
+.dhe.dhe-studio { --ground: #f3eee4; --surface-2: #f8f4eb; --ink: #2a2620; --muted: #695f51; --line: #e2d9c8; --accent: #8a6c36; --accent-soft: #f3ead8; --stage: #fff; --danger: #97382f; border: 0; font-family: Assistant, "Segoe UI", Arial, sans-serif; font-size: 16.5px; }
+.dhe.dhe-studio .dhe-panel { border-radius: 14px; }
+.dhe.dhe-studio .dhe-toolbar .dhe-btn { font-size: 16.5px; font-weight: 700; min-height: 44px; border-radius: 11px; }
+.dhe.dhe-studio .dhe-save-btn { font-size: 19px; font-weight: 700; border-radius: 12px; }
+.dhe.dhe-studio .dhe-studio-save .dhe-save-btn { font-size: 19px; border-radius: 12px; }
