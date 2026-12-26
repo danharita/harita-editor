@@ -2921,9 +2921,11 @@
         E.btnAddImg.addEventListener('click', () => pick('logo'));
         E.iReplace.addEventListener('click', () => { replaceObj = activeModel(); pickKind = (replaceObj && replaceObj.kind) || 'logo'; E.imgFile.value = ''; E.imgFile.click(); });
         if (aiPic) {
-          const p = IMG_OPT.price ? ` ${IMG_OPT.price}` : '';
           root.classList.add('dhe-two-pics');
-          E.btnAddImg.textContent = '+ סמל אישי / לוגו חברה' + p; E.btnAddPhoto.textContent = '+ תמונה של אדם / אנשים' + p;
+          E.btnAddImg.textContent = '+ לוגו'; E.btnAddPhoto.textContent = '+ תמונה';
+          const plus = picPrice(1);
+          E.btnAddImg.setAttribute('aria-label', 'הוספת סמל אישי או לוגו חברה' + (plus ? ', ' + plus : '')); E.btnAddPhoto.setAttribute('aria-label', 'הוספת תמונה של אדם או אנשים' + (plus ? ', ' + plus : ''));
+          E.picNote.textContent = `לוגו / סמל אישי או תמונת אנשים${plus ? `: תוספת ${plus} לקובץ` : ''}. מוכן לחריטה בשירות AI חיצוני (OpenAI).`;
           E.btnAddPhoto.hidden = E.picNote.hidden = false;
           E.btnAddPhoto.addEventListener('click', () => pick('photo'));
           E.picAgain.addEventListener('click', () => { const o = activeModel(); if (o) preparePicture(o); });
