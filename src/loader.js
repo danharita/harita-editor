@@ -19,7 +19,7 @@
   // נשארים בפיילוט ומופיעים רק עם #dhtest. להוסיף מוצר = להוסיף את המזהה כאן.
   var LIVE_PRODUCTS = ['2851248', '3008779'];
   // צירוף תמונה/לוגו בדף המוצר במקום בדף התשלום. false = רק במצב בדיקה (#dhtest)
-  var FILE_LIVE = false;
+  var FILE_LIVE = true;       // 26.12.2026, באישור דן
   // הכנת התמונה של הלקוח לחריטה ב-AI בתוך העורך. false = רק במצב בדיקה (#dhtest)
   var AI_LIVE = false;
   var PREFIX = 'engrave-bg-';
