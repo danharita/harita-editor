@@ -991,7 +991,7 @@
         fo._render = function (ctx) {
           const w = this.width, h = this.height;
           if (u && u.vec) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * op; drawVec(ctx, o, u, s.engrave.color, w, 1 / (k * (this.scaleX || 1))); ctx.globalAlpha = ga; }
-          const busy = picRun.has(o.id);
+          const busy = picRun.has(o.id) || converting.has(o.id);
           if (ink) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * op * (busy ? 0.35 : 1); ctx.drawImage(ink, -w / 2, -h / 2, w, h); ctx.globalAlpha = ga; }
           if (busy) {
             const px = 1 / (k * (this.scaleX || 1)), t = 'מכינים לחריטה…';
@@ -1431,7 +1431,7 @@
         const empties = desk ? [] : cur().objects.filter(o => o.type === 'text' && !o.text.trim());
         if (desk && !cur().objects.some(o => o.type !== 'text' || o.text.trim())) {
           c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = 'rgba(107,100,90,0.75)'; c.font = `${Math.min(17 * px, A.w * 0.075)}px system-ui, sans-serif`;
-          c.fillText('לחצו "+ טקסט", או גררו לכאן לוגו או DXF', A.w / 2, A.h / 2);
+          c.fillText('לחצו "+ טקסט", או גררו לכאן קובץ', A.w / 2, A.h / 2);
         }
         c.setLineDash([5 * px, 4 * px]); c.lineWidth = 1.6 * px; c.strokeStyle = 'rgba(143,111,51,0.85)';
         for (const o of empties) {
@@ -1926,7 +1926,7 @@
       if (!src) return;
       converting.set(o.id, { t: Date.now(), kind });
       const tick = setInterval(paintImagePanel, 1000);
-      paintImagePanel();
+      paintImagePanel(); canvas.requestRenderAll();
       try {
         const out = await ctx.convert(fitCanvas(src.disp, 1536).toDataURL('image/jpeg', 0.93), kind, src.w, src.h);
         const c = trimPicture(fitCanvas(await loadImg(out), 1600)), u = await registerUpload(uid(), src.name, 'image/png', await canvasBlob(c, 'image/png'), true), x = findObj(o.id);
@@ -1936,7 +1936,7 @@
         placeObject(x, { select: activeModel() === x || !activeModel() });
         syncPanel(true); afterChange(true); pruneUploads();
         toast(kind === 'logo' ? 'הלוגו מוכן. בדקו כל אות מול המקור' : 'האיור מוכן');
-      } catch (e) { console.error('[DHEditor] convert', e); toast(e.message || 'ההמרה לא הצליחה. נסו שוב'); } finally { clearInterval(tick); converting.delete(o.id); paintImagePanel(); }
+      } catch (e) { console.error('[DHEditor] convert', e); toast(e.message || 'ההמרה לא הצליחה. נסו שוב'); } finally { clearInterval(tick); converting.delete(o.id); paintImagePanel(); canvas.requestRenderAll(); }
     }
     // ---- the customer's own picture: prepared in the background while they go
     // on designing. It shows at once; the prepared one takes its place. Slow,
@@ -2029,8 +2029,11 @@
       if (document.activeElement !== E.dimH) E.dimH.value = cm2(o.widthMm * o.aspect);
       if (vec) return;
       for (const b of all('[data-ai]')) {
+        const me = b.dataset.ai;
         b.disabled = !!run;
-        b.textContent = run && run.kind === b.dataset.ai ? `ממיר… ${Math.round((Date.now() - run.t) / 1000)} שנ'` : b.dataset.ai === 'photo' ? 'תמונה לאיור · AI' : 'ניקוי לוגו · AI';
+        b.hidden = !!o.kind && me !== o.kind;                 // loaded as a logo or a photo: only "again" is left
+        b.classList.toggle('primary', !o.kind);
+        b.textContent = run && run.kind === me ? `ממיר… ${Math.round((Date.now() - run.t) / 1000)} שנ'` : o.kind ? (o.src ? 'להמיר שוב' : 'להמיר עם AI') : me === 'photo' ? 'תמונה לאיור · AI' : 'ניקוי לוגו · AI';
       }
       E.aiBack.hidden = !o.src || !!run;
       E.inkDark.value = o.dark == null ? 50 : o.dark;
@@ -2938,10 +2941,18 @@
         E.imgFile.addEventListener('change', () => addImageFile(E.imgFile.files && E.imgFile.files[0]));
       }
       if (studio) {
-        const pick = o => { replaceObj = o; E.imgFile.value = ''; E.imgFile.click(); };
-        E.btnAddImg.hidden = false; E.btnAddImg.textContent = desk ? '+ לוגו / תמונה' : '+ לוגו / DXF';
-        E.btnAddImg.addEventListener('click', () => pick(null));
-        E.iReplace.addEventListener('click', () => pick(activeModel()));
+        // like on the site: the button says what it is, and the AI starts by itself.
+        // Drawings (DXF, PDF) are clean already and stay as they are.
+        let auto = '';
+        const pick = (o, kind) => { auto = kind || ''; replaceObj = o; E.imgFile.value = ''; E.imgFile.click(); };
+        root.classList.add('dhe-two-pics');
+        E.btnAddImg.hidden = E.btnAddPhoto.hidden = false; E.btnAddImg.textContent = '+ לוגו'; E.btnAddPhoto.textContent = '+ תמונה';
+        E.btnAddImg.title = 'לוגו או סמל אישי. ה-AI מנקה אותו לבד'; E.btnAddPhoto.title = 'תמונה של אנשים. ה-AI הופך אותה לאיור לבד';
+        E.btnAddImg.addEventListener('click', () => pick(null, 'logo'));
+        E.btnAddPhoto.addEventListener('click', () => pick(null, 'photo'));
+        E.iReplace.addEventListener('click', () => { const o = activeModel(); pick(o, o && o.kind); });
+        const plain = document.createElement('button'); plain.type = 'button'; plain.textContent = 'טעינת DXF, PDF או תמונה בלי AI';
+        plain.addEventListener('click', () => { E.saveMenu.open = false; pick(null, ''); }); E.saveMenu.querySelector('div').append(plain);
         E.imgFile.setAttribute('accept', 'image/*,.dxf,.pdf,.ai');
         E.vecFill.addEventListener('change', () => { const o = activeModel(); if (!o || o.type !== 'image') return; o.fill = E.vecFill.checked; placeObject(o, { select: true }); afterChange(true); });
         for (const [el, tall] of [[E.dimW, false], [E.dimH, true]]) {
@@ -2949,7 +2960,14 @@
           el.addEventListener('change', () => { go(); }); el.addEventListener('blur', paintImagePanel); el.addEventListener('focus', () => el.select());
           el.addEventListener('keydown', e => { if (e.key === 'Enter') el.blur(); });
         }
-        E.imgFile.addEventListener('change', () => addFile(E.imgFile.files && E.imgFile.files[0]));
+        E.imgFile.addEventListener('change', async () => {
+          const f = E.imgFile.files && E.imgFile.files[0], kind = auto, had = new Set(imageObjs().map(o => o.upl));
+          await addFile(f);
+          const o = activeModel();
+          if (!f || !kind || !o || o.type !== 'image' || had.has(o.upl)) return;
+          o.kind = kind;
+          if (!/\.(dxf|pdf|ai)$/i.test(f.name || '') && !/pdf/.test(f.type || '')) convertImage(kind);
+        });
         for (const b of all('[data-ai]')) b.addEventListener('click', () => convertImage(b.dataset.ai));
         for (const b of all('[data-fit]')) b.addEventListener('click', () => setArc({ fit: b.dataset.fit }));
         for (const b of all('[data-arc]')) b.addEventListener('click', () => setArc({ side: b.dataset.arc }));
