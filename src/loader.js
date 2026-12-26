@@ -631,7 +631,28 @@
     }
   }
 
-  function go() { try { asideMany(); } catch (e) { /* stays in the list */ } setTimeout(reportProduct, 1500); watchPreviewFont(); try { setupFile(); } catch (e) { /* the shop's own option stays */ } findBgs(start); }
+  // The staff's calibration board opens this page in a hidden frame (#dh-photos)
+  // to get the product's gallery: the shop does not let another site read it.
+  // Only public photos, and only to our own server's page.
+  function photosMode() { return window.parent !== window && /dh-photos/.test(location.hash || ''); }
+  function sendPhotos() {
+    var tries = 0, say = function (m) { m.dh = 'photos'; m.id = productId(); window.parent.postMessage(m, API_BASE); };
+    (function poll() {
+      var $ = window.jQuery, el = document.querySelector('.fotorama'), api = $ && el && $(el).data('fotorama');
+      if (!(api && api.data) && ++tries < 50) return setTimeout(poll, 200);
+      var L = [], add = function (u, n) { try { u = new URL(u, location.href).href; } catch (e) { return; } if (!L.some(function (x) { return x.url === u; })) L.push({ url: u, name: String(n || '').trim() }); };
+      if (api && api.data) for (var i = 0; i < api.data.length; i++) if (!api.data[i].video) add(api.data[i].full || api.data[i].img, api.data[i].alt || api.data[i].caption);
+      if (!L.length) { var og = document.querySelector('meta[property="og:image"]'); if (og) add(og.getAttribute('content'), ''); }
+      L = L.slice(0, 14); say({ count: L.length });
+      L.forEach(function (x, i) {
+        fetch(x.url).then(function (q) { if (!q.ok) throw 0; return q.blob(); }).then(function (b) {
+          var f = new FileReader(); f.onload = function () { say({ i: i, name: x.name, image: f.result }); }; f.readAsDataURL(b);
+        }).catch(function () { say({ i: i, failed: true }); });
+      });
+    })();
+  }
+
+  function go() { if (photosMode()) return sendPhotos(); try { asideMany(); } catch (e) { /* stays in the list */ } setTimeout(reportProduct, 1500); watchPreviewFont(); try { setupFile(); } catch (e) { /* the shop's own option stays */ } findBgs(start); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
   else go();
 }());
