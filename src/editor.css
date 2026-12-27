@@ -87,6 +87,9 @@
 .dhe .dhe-size button:active { background: var(--accent); color: var(--accent-ink); }
 .dhe .dhe-size-label { display: inline-flex; align-items: center; justify-content: center; min-width: 96px; padding: 0 14px; font-size: 18px; font-weight: 700; color: var(--ink); }
 .dhe .dhe-fine { color: var(--muted); font-size: 13px; }
+.dhe .dhe-size-label[hidden] { display: none; }
+.dhe .dhe-size-mm { gap: 5px; margin: 0; padding: 0 8px; font-size: 14.5px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.dhe .dhe-size-mm input { width: 52px; min-height: 34px; border: 1px solid var(--line); border-radius: 8px; padding: 0 2px; text-align: center; font-size: 17px; font-weight: 700; color: var(--ink); background: var(--surface); direction: ltr; }
 
 .dhe .dhe-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .dhe .dhe-toolbar .grow { flex: 1; }
@@ -230,6 +233,11 @@
 .dhe .dhe-arc input { width: 54px; min-height: 34px; border: 1px solid var(--line); border-radius: 8px; padding: 0 4px; text-align: center; font-size: 15px; background: var(--surface); }
 .dhe .dhe-arc small { flex-basis: 100%; font-size: 12.5px; color: var(--muted); }
 /* studio: spacing, angle, proportion lock */
+.dhe .dhe-gaps { display: flex; flex-wrap: wrap; gap: 4px; }
+.dhe .dhe-gaps[hidden] { display: none; }
+.dhe .dhe-gaps button { min-height: 32px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 13.5px; color: var(--ink); cursor: pointer; direction: ltr; }
+.dhe .dhe-gaps button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 700; }
+.dhe .dhe-gaps button.own { box-shadow: inset 0 -3px 0 var(--accent); }
 .dhe .dhe-space { display: flex; gap: 12px; }
 .dhe .dhe-space label { flex: 1 1 0; min-width: 0; display: flex; gap: 6px; align-items: center; margin: 0; font-size: 13px; font-weight: 400; color: var(--muted); white-space: nowrap; }
 .dhe .dhe-space label[hidden] { display: none; }
@@ -280,7 +288,7 @@
 .dhe.dhe-desk .dhe-readout { display: none; }
 .dhe.dhe-desk .dhe-quick { flex: 0 0 auto; width: auto; margin: 0; }
 .dhe.dhe-desk .dhe-quick[hidden] { display: none; }
-.dhe.dhe-desk .dhe-size { width: 136px; min-height: 0; }
+.dhe.dhe-desk .dhe-size { min-width: 136px; min-height: 0; }
 .dhe.dhe-desk .dhe-size button { width: 38px; font-size: 24px; }
 .dhe.dhe-desk .dhe-size-label { min-width: 0; flex: 1; padding: 0 4px; font-size: 15px; }
 .dhe.dhe-desk .dhe-nudge button:not(.wide) { width: 30px; }

@@ -617,9 +617,10 @@
   const nudgeRow = () => '<div class="dhe-nudge" role="group" aria-label="הזזה"><span class="dhe-nudge-label">הזזה</span>' +
     ['right', 'up', 'down', 'left'].map(d => `<button type="button" data-nudge="${d}" aria-label="הזזה ${NAMES[d]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${ARROW[d]}"/></svg></button>`).join('') +
     '<button type="button" data-nudge="center" class="wide">למרכז</button></div>';
+  const LETTER_LIVE = false;              // the letter height and the new-box rule on the shop's site, for everyone
   const sizeControl = () => '<div class="dhe-size" role="group" aria-label="גודל">' +
     '<button type="button" data-size="down" aria-label="הקטנה">−</button>' +
-    '<span class="dhe-size-label">גודל</span>' +
+    '<span class="dhe-size-label" data-el="sizeWord">גודל</span><label class="dhe-size-label dhe-size-mm" data-el="sizeMmBox" title="גובה האות במילימטרים. אפשר להקליד מספר" hidden>אות<input data-el="sizeMm" inputmode="decimal" autocomplete="off" aria-label="גובה האות במילימטרים">מ״מ</label>' +
     '<button type="button" data-size="up" aria-label="הגדלה">+</button></div>';
   // A gentle scrollbar under the font rows, so it's clear there are more fonts
   // to scroll through, and you can drag it to move through them.
@@ -694,7 +695,7 @@
       <div class="dhe-more-grid" data-el="moreGrid" role="group" aria-label="עוד גופנים"></div>
     </div>
     ${studio ? `<details class="dhe-fold" data-el="foldText"><summary>קשת וריווח</summary><div class="dhe-arc" role="group" aria-label="קשת"><div class="dhe-seg"><button type="button" data-arc="">ישר</button><button type="button" data-arc="top" aria-label="קשת למעלה">קשת ⌒</button><button type="button" data-arc="bottom" aria-label="קשת למטה">קשת ⌣</button></div><span data-el="arcSet" hidden><span class="dhe-seg" role="group" aria-label="מיקום הכיתוב ביחס לקוטר"><button type="button" data-fit="out">בחוץ</button><button type="button" data-fit="in">בפנים</button></span><label>קוטר<input data-el="arcD" inputmode="decimal" autocomplete="off" aria-label="קוטר בסנטימטרים">ס"מ</label><small data-el="arcInfo" hidden></small></span></div>
-    <div class="dhe-space"><label title="לחיצה כפולה מחזירה לרווח הרגיל">רווח אותיות<input type="range" data-el="spL" min="-8" max="60" step="1" value="0"></label><label data-el="spLineRow" title="לחיצה כפולה מחזירה לרווח הרגיל">רווח שורות<input type="range" data-el="spH" min="70" max="220" step="5" value="115"></label></div></details>` : ''}
+    <div class="dhe-space"><label title="לחיצה כפולה מחזירה לרווח הרגיל">רווח אותיות<input type="range" data-el="spL" min="-8" max="60" step="1" value="0"></label><label data-el="spLineRow" title="לחיצה כפולה מחזירה לרווח הרגיל">רווח שורות<input type="range" data-el="spH" min="70" max="220" step="5" value="115"></label></div><div class="dhe-gaps" data-el="gapRow" role="group" aria-label="איזה רווח שורות לשנות" hidden></div></details>` : ''}
   </section>
   <section class="dhe-panel" data-el="panelImg" hidden>
     ${studio ? `<div class="dhe-ai" data-el="aiRow"><button class="dhe-btn primary" data-ai="photo" type="button">תמונה לאיור · AI</button><button class="dhe-btn primary" data-ai="logo" type="button">ניקוי לוגו · AI</button><button class="dhe-btn" data-el="aiBack" type="button" hidden>חזרה למקור</button></div>
@@ -788,11 +789,11 @@
     const turned = (x, y, deg) => { const a = (deg || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return { x: x * c - y * s, y: x * s + y * c }; };
     const rotOf = o => (o.arc ? 0 : o.rot || 0);
     function layoutFor(o) {
-      const key = o.type === 'text' ? `t|${o.text}|${o.font}|${o.sizeMm}|${o.align}|${o.lineSpacing}|${o.ls || 0}|${stretchOf(o)}|${o.arc ? [o.arc.d, o.arc.side, o.arc.fit, o.arc.deg] : ''}` : `s|${o.symbol}|${o.widthMm}|${stretchOf(o)}`;
+      const key = o.type === 'text' ? `t|${o.text}|${o.font}|${o.sizeMm}|${o.align}|${o.lineSpacing}|${o.gaps ? JSON.stringify(o.gaps) : ''}|${o.ls || 0}|${stretchOf(o)}|${o.arc ? [o.arc.d, o.arc.side, o.arc.fit, o.arc.deg] : ''}` : `s|${o.symbol}|${o.widthMm}|${stretchOf(o)}`;
       let lay = layCache.get(key);
       if (!lay) {
         lay = o.type === 'text'
-          ? EE.layoutText({ text: o.text, fontId: o.font, sizeMm: o.sizeMm, align: o.align, lineSpacing: o.lineSpacing, letterSpacing: o.ls, arc: o.arc })
+          ? EE.layoutText({ text: o.text, fontId: o.font, sizeMm: o.sizeMm, align: o.align, lineSpacing: o.lineSpacing, gaps: o.gaps, letterSpacing: o.ls, arc: o.arc })
           : EE.layoutSymbol(SYMBOLS.find(s => s.id === o.symbol), o.widthMm);
         const sx = stretchOf(o);
         if (sx !== 1 && lay.polys.length) { const polys = lay.polys.map(p => p.map(q => [q[0] * sx, q[1]])); lay = Object.assign({}, lay, { polys, ink: EE.bbox(polys) }); }
@@ -811,6 +812,9 @@
     const desk = studio && window.innerWidth >= 1180;   // on a computer: everything open all the time
     const IMG_OPT = bridge.imageOption();          // { name, yes, price } or null
     const ONCE = !studio && IMG_OPT && window.DHLogoOnce && window.DHLogoOnce.on(IMG_OPT.tiers[0].sum) ? window.DHLogoOnce : null;   // a picture is paid once for the order, on its own cart line (loader.js)
+    // 27.12: the letter height as a number, and a new text box like the one before it.
+    // On the shop's site only in test mode until Dan says so.
+    const LETTER = studio || LETTER_LIVE || !!ctx.test;
     const aiPic = !studio && !!ctx.ai && !!IMG_OPT;   // the customer's picture is prepared for engraving by itself
     const UPL_KEY = 'dh-editor-upl-';
     const job = ctx.job || null;                   // an order the designer works on: kept on the server, not in this browser
@@ -1520,14 +1524,31 @@
     // angle, stretch and spacing of what is selected
     const plainAspect = o => { const u = UPLOADS.get(o.upl); return u ? u.h / u.w : o.aspect; };
     const stretched = o => (o.type === 'image' ? Math.abs(o.aspect / plainAspect(o) - 1) > 0.002 : Math.abs(stretchOf(o) - 1) > 0.002);
+    let gapAt = -1, gapOf = null;           // which room the slider changes: -1 = all of them
+    function lineSpace(v, back) {
+      const o = arcText(); if (!o) return {};
+      if (gapAt < 0) return { lineSpacing: v };
+      const g = Object.assign({}, o.gaps), d = back ? 0 : Math.round((v - (o.lineSpacing || 1.15)) * 1000) / 1000;
+      if (Math.abs(d) < 0.001) delete g[gapAt]; else g[gapAt] = d;
+      return { gaps: Object.keys(g).length ? g : undefined };
+    }
     function paintShape(t) {
       const o = activeModel();
       if (o && document.activeElement !== E.ang) E.ang.value = String(o.arc ? o.arc.deg || 0 : o.rot || 0);
       E.unstretch.hidden = !o || !stretched(o);
       const text = t && t.type === 'text' ? t : null;
       E.spL.value = text ? Math.round((text.ls || 0) * 100) : 0;
-      E.spH.value = text ? Math.round((text.lineSpacing || 1.15) * 100) : 115;
       E.spLineRow.hidden = !text || !text.text.includes('\n');
+      // all the lines together, or the room between two of them
+      const gaps = text ? text.text.split('\n').length - 1 : 0;
+      if (!text || text.id !== gapOf || gapAt >= gaps) { gapAt = -1; gapOf = text ? text.id : null; }
+      E.gapRow.hidden = gaps < 2;
+      if (gaps > 1) {
+        const want = ['כל השורות', ...Array.from({ length: gaps }, (x, i) => `${i + 1}–${i + 2}`)];
+        if (E.gapRow.children.length !== want.length) { E.gapRow.textContent = ''; want.forEach((t, i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.gap = i - 1; b.textContent = t; if (i) b.title = `הרווח בין שורה ${i} לשורה ${i + 1}`; b.addEventListener('click', () => { gapAt = i - 1; paintShape(arcText()); }); E.gapRow.append(b); }); }
+        for (const b of E.gapRow.children) { const i = +b.dataset.gap; b.setAttribute('aria-pressed', String(i === gapAt)); b.classList.toggle('own', i >= 0 && !!(text.gaps && text.gaps[i])); }
+      }
+      E.spH.max = gapAt >= 0 ? 500 : 220; E.spH.value = text ? Math.round(((text.lineSpacing || 1.15) + (gapAt >= 0 && text.gaps && text.gaps[gapAt] || 0)) * 100) : 115;
     }
     function turnTo(deg) {
       const o = activeModel(), fo = o && foMap.get(o.id);
@@ -1727,7 +1748,7 @@
       E.quick.hidden = !o;
       E.panelEmpty.hidden = !!o;
       E.panelText.hidden = !(o && o.type === 'text');
-      if (studio && o && o.type === 'text' && editId !== o.id) E.foldText.open = !!o.arc;
+      if (studio && o && o.type === 'text' && editId !== o.id && (o.arc || o.gaps)) E.foldText.open = true;
       if (E.panelText.hidden) toggleMoreFonts(false);
       paintImagePanel();
       if (desk) syncDesk(o);
@@ -1758,6 +1779,11 @@
     function updateReadout(liveScale) {
       const fo = canvas && canvas.getActiveObject();
       const o = fo ? findObj(fo.dhId) : null;
+      if (LETTER) {                       // the number sits between − and +, and can be typed
+        const t = !!o && o.type === 'text'; E.sizeWord.hidden = t; E.sizeMmBox.hidden = !t; E.selInfo.textContent = '';
+        if (t && document.activeElement !== E.sizeMm) E.sizeMm.value = fmt(letterMm(o) * (liveScale || 1));
+        return;
+      }
       if (o && o.type === 'text' && !fo.dhEmpty) {
         E.selInfo.innerHTML = `גובה אות <strong>${fmt(layoutFor(o).letterHeightMm * (liveScale || 1))} מ״מ</strong>`;
       } else {
@@ -1868,6 +1894,17 @@
       return { id: uid(), type: 'text', text, font, sizeMm: s.defaultTextMm, prefSizeMm: s.defaultTextMm, align: 'center', lineSpacing: 1.15, cx: spot.cx, cy: spot.cy };
     }
 
+    // a new box starts like the one that was worked on last: font, size, spacing, angle
+    function likeLast(n, keepFont) {
+      const L = LETTER ? textObjs(surf()).filter(o => o.id !== n.id && String(o.text || '').trim()) : [], a = activeModel();
+      const from = L.find(o => o === a) || L.find(o => o.id === lastTextId) || L[L.length - 1];
+      if (!from) return n;
+      if (!keepFont) n.font = from.font;
+      n.sizeMm = n.prefSizeMm = from.sizeMm; n.align = from.align; n.lineSpacing = from.lineSpacing;
+      for (const k of ['ls', 'sx', 'rot']) if (from[k]) n[k] = from[k];
+      return n;
+    }
+
     function addText() {
       const s = surf();
       // If an empty text box already exists on this surface, don't add another
@@ -1875,7 +1912,7 @@
       const empty = cur().objects.find(o => o.type === 'text' && !String(o.text || '').trim());
       if (empty) { syncPanel(true); startEdit(empty); return; }
       if (cur().objects.filter(o => o.type === 'text').length >= s.limits.textBoxes) { toast(`אפשר עד ${s.limits.textBoxes} תיבות טקסט על ה${s.label}`); return; }
-      const o = newText(s, '', lastFont, freeSpot());
+      const o = likeLast(newText(s, '', lastFont, freeSpot()));
       cur().objects.push(o);
       placeObject(o, { select: true });
       syncPanel(true);
@@ -2200,6 +2237,13 @@
       t.style.insetInlineStart = (frac * (100 - w)) + '%';
     }
 
+    // height of a letter in mm: the same number is the same height in every font
+    const letterMm = o => layoutFor(o).letterHeightMm;
+    function typeSize() {
+      const o = activeModel(), v = parseFloat(E.sizeMm.value.replace(',', '.'));
+      if (!o || o.type !== 'text' || !(v > 0) || v > 2000 || E.sizeMm.value === fmt(letterMm(o))) return;
+      if (resizeStep(v / letterMm(o))) afterChange(true);
+    }
     function resizeStep(f) {
       const o = activeModel();
       if (!o) return false;
@@ -2236,6 +2280,16 @@
         e.preventDefault();
         if (step()) done();
       });
+    }
+
+    // lines added or taken off: the room between two lines stays with those lines
+    function keepGaps(o, text) {
+      if (!o.gaps) return;
+      const A = o.text.split('\n'), B = text.split('\n'), n = A.length, m = B.length, out = {};
+      if (n === m) return;
+      let p = 0; while (p < Math.min(n, m) && A[p] === B[p]) p++;
+      for (const [k, v] of Object.entries(o.gaps)) { const i = +k, j = i < p ? i : i + m - n; if (j >= 0 && j < m - 1 && !(j in out)) out[j] = v; }
+      if (Object.keys(out).length) o.gaps = out; else delete o.gaps;
     }
 
     let typingTimer = null;
@@ -2323,6 +2377,7 @@
       const { v, note } = applyLimits(t.value);
       if (v !== t.value) { const pos = Math.min(t.selectionStart, v.length); t.value = v; t.setSelectionRange(pos, pos); }
       if (note) toast(note);
+      keepGaps(o, v);
       o.text = v;
       fitFontToScript(o);
       const { shrunk } = placeObject(o, { select: true });
@@ -2668,7 +2723,7 @@
           key: s.key, fileLabel: s.fileLabel, areaMm: s.areaMm, zonesMm: s.zonesMm || undefined,
           label: plainLabel(s), color: state.surfaces[s.key].color || undefined,
           objects: objs.map(o => o.type === 'text'
-            ? { type: 'text', text: o.text, font: o.font, fontLabel: fontLabel(o.font), sizeMm: o.sizeMm, align: o.align, lineSpacing: o.lineSpacing, arc: o.arc, rot: o.rot, stretch: o.sx, letterSpacing: o.ls, cxMm: round2(o.cx), cyMm: round2(o.cy) }
+            ? { type: 'text', text: o.text, font: o.font, fontLabel: fontLabel(o.font), sizeMm: o.sizeMm, align: o.align, lineSpacing: o.lineSpacing, gaps: o.gaps, arc: o.arc, rot: o.rot, stretch: o.sx, letterSpacing: o.ls, cxMm: round2(o.cx), cyMm: round2(o.cy) }
             : o.type === 'image'
               ? { type: 'image', file: imgFiles[o.id] || null, source: srcFiles[o.id], kind: o.kind, originalName: o.name || '', widthMm: round2(o.widthMm), heightMm: round2(o.widthMm * o.aspect), cxMm: round2(o.cx), cyMm: round2(o.cy), note: srcFiles[o.id] ? 'הוכן לבד ב-AI, הלקוח ראה ואישר — לבדוק מול המקור לפני החריטה' : 'קובץ של הלקוח — להכנה ידנית ואישור מול הלקוח' }
               : { type: 'symbol', symbol: o.symbol, symbolLabel: symLabel(o.symbol), widthMm: o.widthMm, rot: o.rot, stretch: o.sx, cxMm: round2(o.cx), cyMm: round2(o.cy) }),
@@ -2869,6 +2924,8 @@
 
     function wire() {
       for (const b of all('[data-nudge]')) holdRepeat(b, () => nudge(b.dataset.nudge), () => { const fo = canvas.getActiveObject(); if (fo) commitMove(fo); });
+      E.sizeMm.addEventListener('focus', () => E.sizeMm.select()); E.sizeMm.addEventListener('change', typeSize); E.sizeMm.addEventListener('blur', () => updateReadout());
+      E.sizeMm.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); E.sizeMm.blur(); } e.stopPropagation(); });
       for (const b of all('[data-size]')) holdRepeat(b, () => resizeStep(b.dataset.size === 'up' ? 1.1 : 1 / 1.1), () => afterChange(true));
       E.btnMoreFonts.addEventListener('click', () => toggleMoreFonts(E.moreFonts.hidden));
       E.moreTabs.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { if (b.dataset.close) toggleMoreFonts(false); else buildMoreFonts(b.dataset.lang); } });
@@ -3007,10 +3064,10 @@
           if (o.type === 'image') { const h = o.widthMm * o.aspect; o.aspect = plainAspect(o); o.widthMm = round2(Math.min(o.widthMm, h / o.aspect)); } else delete o.sx;
           delete o.prefW; putCentre(o, x, y); placeObject(o, { select: true }); syncPanel(false); afterChange(true);
         });
-        for (const [el, get, reset] of [[E.spL, v => ({ ls: v / 100 }), 0], [E.spH, v => ({ lineSpacing: v / 100 }), 115]]) {
+        for (const [el, get, reset] of [[E.spL, v => ({ ls: v / 100 }), 0], [E.spH, (v, back) => lineSpace(v / 100, back), 115]]) {
           el.addEventListener('input', () => setSpace(get(+el.value), false));
           el.addEventListener('change', () => setSpace(get(+el.value), true));
-          el.addEventListener('dblclick', () => { el.value = reset; setSpace(get(reset), true); });
+          el.addEventListener('dblclick', () => { el.value = reset; setSpace(get(reset, true), true); });
         }
         E.dimLock.addEventListener('click', () => E.dimLock.setAttribute('aria-pressed', String(E.dimLock.getAttribute('aria-pressed') !== 'true')));
         E.aiBack.addEventListener('click', () => {
@@ -3145,7 +3202,7 @@
       async addLine(text, font) {
         const s = surf(), f = FONTS.some(x => x.id === font) ? font : lastFont;
         await ensureFont(f); endEdit(false);
-        const e = cur().objects.find(o => o.type === 'text' && !o.text.trim()), o = e || newText(s, '', f, { cx: s.areaMm.w / 2, cy: s.areaMm.h / 2 });
+        const e = cur().objects.find(o => o.type === 'text' && !o.text.trim()), o = e || likeLast(newText(s, '', f, { cx: s.areaMm.w / 2, cy: s.areaMm.h / 2 }), true);
         o.text = text; o.font = f; if (!e) cur().objects.push(o);
         placeObject(o, { select: true }); syncPanel(true); afterChange(true);
       },
@@ -3160,7 +3217,7 @@
             ? Object.assign(newText(s, o.text, FONTS.some(f => f.id === o.font) ? o.font : DEFAULT_FONT, { cx: o.cx, cy: o.cy }), { sizeMm: round2(o.sizeMm), prefSizeMm: round2(o.sizeMm), lineSpacing: Math.round(o.lineSpacing * 1000) / 1000 }, o.arc ? { arc: Object.assign({}, o.arc, { d: round2(o.arc.d) }) } : {})
             : o.type === 'image' ? { id: uid(), type: 'image', upl: o.upl, name: o.name, aspect: o.aspect, widthMm: round2(o.widthMm), cx: o.cx, cy: o.cy, ...(o.src ? { src: o.src, dark: 50, inv: false } : {}) }
             : { id: uid(), type: 'symbol', symbol: o.symbol, widthMm: round2(o.widthMm), cx: o.cx, cy: o.cy })).filter(o => o.type !== 'symbol' || SYMBOLS.some(x => x.id === o.symbol));
-          state.surfaces[s.key].objects.forEach((o, k) => { const q = objs[k]; if (q && q.type === o.type) { if (q.rot) o.rot = q.rot; if (q.stretch) o.sx = q.stretch; if (q.letterSpacing) o.ls = q.letterSpacing; if (q.align) o.align = q.align; } });
+          state.surfaces[s.key].objects.forEach((o, k) => { const q = objs[k]; if (q && q.type === o.type) { if (q.rot) o.rot = q.rot; if (q.stretch) o.sx = q.stretch; if (q.letterSpacing) o.ls = q.letterSpacing; if (q.gaps) o.gaps = Object.assign({}, q.gaps); if (q.align) o.align = q.align; } });
         });
         renderSurface();
         if (mine) afterChange(true); else { hist.stack = []; hist.idx = -1; jobBase = null; afterChange(true); jobBase = JSON.stringify(state.surfaces); }

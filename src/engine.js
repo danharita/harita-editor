@@ -277,6 +277,9 @@
     const text = stripForbidden(raw);
     const lines = text.split('\n');
     const lh = size * ls;
+    // opts.gaps: { i: extra } - more (or less) room between line i and the one under it,
+    // in letter sizes, on top of the even spacing
+    const G = opts.gaps || {}, yOf = []; { let e = 0; lines.forEach((l, i) => { yOf.push(i * lh + e * size); e += Number(G[i]) || 0; }); }
     const gap = size * (opts.letterSpacing || 0);
     const asc = font.ascender / font.unitsPerEm * size;
     const desc = font.descender / font.unitsPerEm * size; // negative
@@ -330,7 +333,7 @@
 
     const maxW = laid.reduce((m, l) => Math.max(m, l.width), 0);
     const top = -asc;
-    const bottom = (lines.length - 1) * lh - desc;
+    const bottom = yOf[lines.length - 1] - desc;
     const yShift = -(top + bottom) / 2;
 
     let polys = [];
@@ -350,7 +353,7 @@
       const draw = base => {
         const out = [];
         laid.forEach((l, i) => {
-          const R = Math.max(0.5, base + (up ? n - 1 - i : i) * lh), Rs = Math.max(0.5, up ? R + half : R - half);
+          const R = Math.max(0.5, base + (up ? yOf[n - 1] - yOf[i] : yOf[i])), Rs = Math.max(0.5, up ? R + half : R - half);
           for (const part of flat[i]) {
             const a = (part.m - l.width / 2) / Rs, th = (up ? a : -a) + t0, c = Math.cos(th), sn = Math.sin(th), y0 = up ? -R : R;
             for (const poly of part.polys) out.push(poly.map(([x, y]) => { const X = x - part.m, Y = y + y0; return [X * c - Y * sn, X * sn + Y * c]; }));
@@ -370,7 +373,7 @@
       }
     } else laid.forEach((l, i) => {
       const dx = align === 'center' ? -l.width / 2 : align === 'right' ? maxW / 2 - l.width : -maxW / 2;
-      const dy = i * lh + yShift;
+      const dy = yOf[i] + yShift;
       for (const part of l.parts) {
         const fl = flattenCommands(part.path.commands, TOL);
         for (const poly of fl) polys.push(poly.map(([x, y]) => [x + dx, y + dy]));
