@@ -13,7 +13,7 @@
   'use strict';
   var BASE = 'https://danharita.github.io/harita-editor/';
   var API_BASE = 'https://dan-harita-api.onrender.com';  // שרת הקונפיג/עיצובים
-  var VER = '202612262157';           // גרסת הטוען (לבדיקה בקונסול: DHEditorLoader)
+  var VER = '202612271502';           // גרסת הטוען (לבדיקה בקונסול: DHEditorLoader)
   var LIVE = false;              // true = מוצג לכל הלקוחות (בכל המוצרים)
   // מוצרים שהעורך חי עליהם לכל הלקוחות בלי #dhtest (לפי PicID). שאר המוצרים
   // נשארים בפיילוט ומופיעים רק עם #dhtest. להוסיף מוצר = להוסיף את המזהה כאן.
@@ -476,7 +476,9 @@
     // the order's own fields: only what is ours is ever written or cleared
     function write(token) {
       if (link) {
-        var v = token ? 'קובץ של הלקוח · ' + API_BASE + '/f/' + token : '';
+        // without https:// on purpose: Liri took any link here for a design the customer had
+        // approved and sent him his own upload as "the design" (27.12)
+        var v = token ? 'קובץ של הלקוח · ' + API_BASE.replace(/^https?:\/\//, '') + '/f/' + token : '';
         if (v ? link.value !== v : /קובץ של הלקוח/.test(link.value)) { link.value = v; fire(link); }
         return true;
       }

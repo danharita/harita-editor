@@ -476,7 +476,9 @@
     // the order's own fields: only what is ours is ever written or cleared
     function write(token) {
       if (link) {
-        var v = token ? 'קובץ של הלקוח · ' + API_BASE + '/f/' + token : '';
+        // without https:// on purpose: Liri took any link here for a design the customer had
+        // approved and sent him his own upload as "the design" (27.12)
+        var v = token ? 'קובץ של הלקוח · ' + API_BASE.replace(/^https?:\/\//, '') + '/f/' + token : '';
         if (v ? link.value !== v : /קובץ של הלקוח/.test(link.value)) { link.value = v; fire(link); }
         return true;
       }
