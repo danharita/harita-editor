@@ -2487,7 +2487,7 @@
     // Everything needed to go on with an order's design on any computer.
     function getWork() {
       const uploads = {};
-      for (const o of SURFACES.flatMap(s => state.surfaces[s.key].objects)) for (const id of [o.upl, o.src]) if (id && jobUpl.has(id)) uploads[id] = jobUpl.get(id);
+      for (const o of SURFACES.flatMap(s => state.surfaces[s.key].objects)) for (const id of [o.upl, o.src]) if (id) { const v = uplGet(id); if (v) uploads[id] = v; }
       return { v: 1, surfaces: state.surfaces, uploads };
     }
     let jobBase = null;                  // as it was opened: only a change by the designer is work
@@ -2652,7 +2652,7 @@
         files.push({ name: `${id}_${s.fileLabel}.dxf`, data: EE.toDXF(polys, area, { origin, guide, marks, zones, lines }) });
         files.push({ name: `${id}_${s.fileLabel}.svg`, data: EE.toSVG(polys, area, { guide, marks, zones, lines }) });
         files.push({ name: `${id}_${s.fileLabel}_preview.jpg`, data: await previewBlob(s, polys, studio ? [] : objs, lines) });
-        if (job) files.push({ name: `${id}_${s.fileLabel}_zoom.jpg`, data: await zoomBlob(s, polys, lines) });
+        if (job && !job.free) files.push({ name: `${id}_${s.fileLabel}_zoom.jpg`, data: await zoomBlob(s, polys, lines) });
         const imgFiles = {}, srcFiles = {}, many = !studio && imageObjs().length > 1; let nth = 0;
         const light = async q => (many && q.blob.size > 700 * 1024 ? { type: 'image/jpeg', data: await canvasBlob(fitCanvas(await loadImg(await blobToDataURL(q.blob)), 1800), 'image/jpeg', 0.82) } : { type: q.type, data: q.blob });
         for (const o of objs) {
@@ -3049,7 +3049,7 @@
         E.editTa.addEventListener('blur', () => endEdit());
       }
       E.btnSave.addEventListener('click', save);
-      if (job) {
+      if (job && !job.free) {
         const row = root.querySelector('.dhe-studio-save');
         row.querySelector('[data-dl="svg"]').remove();
         const dl = row.querySelector('[data-dl="dxf"]'), name = job.saveLabel || 'שמירת הסקיצה'; dl.className = ''; dl.textContent = 'הורדת קובץ DXF'; E.saveMenu.querySelector('div').prepend(dl);
@@ -3171,6 +3171,31 @@
       async upload(blob, name) { const b = studio ? await plainPicture(blob) : blob, u = await registerUpload(uid(), name || 'logo', b.type || 'image/png', b, true); return { upl: u.id, aspect: u.h / u.w, name: u.name }; },
       resizeArea,
       getWork, saveJob,
+      // a saved design with several alike: another one of them, on the same surfaces
+      async swap(work) {
+        endEdit(false); clearTimeout(typingTimer);
+        for (const [id, v] of Object.entries((work && work.uploads) || {})) if (!jobUpl.has(id)) jobUpl.set(id, v);
+        const next = work ? JSON.parse(JSON.stringify(work.surfaces)) : initialDesign();
+        for (const s of SURFACES) {
+          const objs = ((next[s.key] || {}).objects || []).slice(), out = [];
+          for (const o of objs) { if (o.type === 'text') await ensureFont(o.font); if (o.type === 'image' && !(await restoreUpload(o.upl))) continue; out.push(o); }
+          state.surfaces[s.key] = Object.assign({}, next[s.key], { objects: out });
+        }
+        jobBase = null; hist.stack = []; hist.idx = -1;
+        renderSurface(); afterChange(true); jobBase = JSON.stringify(state.surfaces);
+        if (desk) { canvas.discardActiveObject(); syncPanel(true); }
+      },
+      // the engraving file of every side in use, and a small picture of the first one
+      async output() {
+        const L = SURFACES.filter(surfaceHasContent), files = [], corner = !!(E.orCorner && E.orCorner.checked);
+        for (const s of L) { const { polys, lines } = surfacePolys(s); files.push({ label: L.length > 1 || SURFACES.length > 1 ? plainLabel(s) : '', dxf: EE.toDXF(polys, { w: s.areaMm.w, h: s.areaMm.h, shape: s.area.shape }, { origin: corner ? 'corner' : 'center', guide: E.guide ? E.guide.checked : true, marks: [], zones: s.zonesMm || null, lines }) }); }
+        let thumb = '';
+        if (L.length) { const { polys, lines } = surfacePolys(L[0]), im = await loadImg(await blobToDataURL(await previewBlob(L[0], polys, [], lines))), c = document.createElement('canvas'), a = L[0].area, W = im.naturalWidth, H = im.naturalHeight;
+          // close on the engraving, with some of the product round it
+          const w = Math.min(W, a.wPct / 100 * W * 1.5), h = Math.min(H, Math.max(a.hPct / 100 * H * 1.5, w * 0.62)), x = Math.max(0, Math.min(W - w, (a.xPct + a.wPct / 2) / 100 * W - w / 2)), y = Math.max(0, Math.min(H - h, (a.yPct + a.hPct / 2) / 100 * H - h / 2)), k = Math.min(1, 420 / Math.max(w, h));
+          c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, x, y, w, h, 0, 0, c.width, c.height); thumb = c.toDataURL('image/jpeg', 0.84); }
+        return { files, thumb };
+      },
       // an order with several alike: this product takes the design of another one.
       // list: for each surface, null (left alone) or [{ o: object, was: the same
       // object with the other product's text }]. A longer name gets smaller letters.
