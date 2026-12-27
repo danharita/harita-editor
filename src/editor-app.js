@@ -617,7 +617,7 @@
   const nudgeRow = () => '<div class="dhe-nudge" role="group" aria-label="הזזה"><span class="dhe-nudge-label">הזזה</span>' +
     ['right', 'up', 'down', 'left'].map(d => `<button type="button" data-nudge="${d}" aria-label="הזזה ${NAMES[d]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${ARROW[d]}"/></svg></button>`).join('') +
     '<button type="button" data-nudge="center" class="wide">למרכז</button></div>';
-  const LETTER_LIVE = false;              // the letter height and the new-box rule on the shop's site, for everyone
+  const SAME_BOX_LIVE = false;            // the new-box rule on the shop's site, for everyone
   const sizeControl = () => '<div class="dhe-size" role="group" aria-label="גודל">' +
     '<button type="button" data-size="down" aria-label="הקטנה">−</button>' +
     '<span class="dhe-size-label" data-el="sizeWord">גודל</span><label class="dhe-size-label dhe-size-mm" data-el="sizeMmBox" title="גובה האות במילימטרים. אפשר להקליד מספר" hidden>אות<input data-el="sizeMm" inputmode="decimal" autocomplete="off" aria-label="גובה האות במילימטרים">מ״מ</label>' +
@@ -812,9 +812,9 @@
     const desk = studio && window.innerWidth >= 1180;   // on a computer: everything open all the time
     const IMG_OPT = bridge.imageOption();          // { name, yes, price } or null
     const ONCE = !studio && IMG_OPT && window.DHLogoOnce && window.DHLogoOnce.on(IMG_OPT.tiers[0].sum) ? window.DHLogoOnce : null;   // a picture is paid once for the order, on its own cart line (loader.js)
-    // 27.12: the letter height as a number, and a new text box like the one before it.
-    // On the shop's site only in test mode until Dan says so.
-    const LETTER = studio || LETTER_LIVE || !!ctx.test;
+    // 27.12: a new text box starts like the one before it. On the shop's site only in
+    // test mode until Dan says so.
+    const SAME_BOX = studio || SAME_BOX_LIVE || !!ctx.test;
     const aiPic = !studio && !!ctx.ai && !!IMG_OPT;   // the customer's picture is prepared for engraving by itself
     const UPL_KEY = 'dh-editor-upl-';
     const job = ctx.job || null;                   // an order the designer works on: kept on the server, not in this browser
@@ -1779,7 +1779,7 @@
     function updateReadout(liveScale) {
       const fo = canvas && canvas.getActiveObject();
       const o = fo ? findObj(fo.dhId) : null;
-      if (LETTER) {                       // the number sits between − and +, and can be typed
+      if (studio) {                       // the workshop only (the shop shows the height beside it): the number sits between − and +, and can be typed
         const t = !!o && o.type === 'text'; E.sizeWord.hidden = t; E.sizeMmBox.hidden = !t; E.selInfo.textContent = '';
         if (t && document.activeElement !== E.sizeMm) E.sizeMm.value = fmt(letterMm(o) * (liveScale || 1));
         return;
@@ -1896,7 +1896,7 @@
 
     // a new box starts like the one that was worked on last: font, size, spacing, angle
     function likeLast(n, keepFont) {
-      const L = LETTER ? textObjs(surf()).filter(o => o.id !== n.id && String(o.text || '').trim()) : [], a = activeModel();
+      const L = SAME_BOX ? textObjs(surf()).filter(o => o.id !== n.id && String(o.text || '').trim()) : [], a = activeModel();
       const from = L.find(o => o === a) || L.find(o => o.id === lastTextId) || L[L.length - 1];
       if (!from) return n;
       if (!keepFont) n.font = from.font;
