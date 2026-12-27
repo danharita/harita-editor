@@ -617,7 +617,7 @@
   const nudgeRow = () => '<div class="dhe-nudge" role="group" aria-label="הזזה"><span class="dhe-nudge-label">הזזה</span>' +
     ['right', 'up', 'down', 'left'].map(d => `<button type="button" data-nudge="${d}" aria-label="הזזה ${NAMES[d]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${ARROW[d]}"/></svg></button>`).join('') +
     '<button type="button" data-nudge="center" class="wide">למרכז</button></div>';
-  const SAME_BOX_LIVE = false;            // the new-box rule on the shop's site, for everyone
+  const SAME_BOX_LIVE = true;             // the new-box rule on the shop's site, for everyone: 27.12.2026, approved by Dan
   const sizeControl = () => '<div class="dhe-size" role="group" aria-label="גודל">' +
     '<button type="button" data-size="down" aria-label="הקטנה">−</button>' +
     '<span class="dhe-size-label" data-el="sizeWord">גודל</span><label class="dhe-size-label dhe-size-mm" data-el="sizeMmBox" title="גובה האות במילימטרים. אפשר להקליד מספר" hidden>אות<input data-el="sizeMm" inputmode="decimal" autocomplete="off" aria-label="גובה האות במילימטרים">מ״מ</label>' +
