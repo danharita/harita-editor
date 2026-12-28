@@ -694,7 +694,8 @@
       <div class="dhe-more-tabs" data-el="moreTabs" role="group" aria-label="שפת הגופן"><button type="button" data-lang="he">עברית</button><button type="button" data-lang="en">English</button><button type="button" data-lang="ru" aria-label="רוסית">Рус</button><button type="button" data-lang="ar" aria-label="ערבית">عربي</button><button type="button" data-close="1">סגירה</button></div>
       <div class="dhe-more-grid" data-el="moreGrid" role="group" aria-label="עוד גופנים"></div>
     </div>
-    ${studio ? `<details class="dhe-fold" data-el="foldText"><summary>קשת וריווח</summary><div class="dhe-arc" role="group" aria-label="קשת"><div class="dhe-seg"><button type="button" data-arc="">ישר</button><button type="button" data-arc="top" aria-label="קשת למעלה">קשת ⌒</button><button type="button" data-arc="bottom" aria-label="קשת למטה">קשת ⌣</button></div><span data-el="arcSet" hidden><span class="dhe-seg" role="group" aria-label="מיקום הכיתוב ביחס לקוטר"><button type="button" data-fit="out">בחוץ</button><button type="button" data-fit="in">בפנים</button></span><label>קוטר<input data-el="arcD" inputmode="decimal" autocomplete="off" aria-label="קוטר בסנטימטרים">ס"מ</label><small data-el="arcInfo" hidden></small></span></div>
+    ${studio ? `<div class="dhe-align" data-el="alignRow" role="group" aria-label="יישור הטקסט"><span>יישור</span><div class="dhe-seg"><button type="button" data-align="right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16M10 10h10M4 15h16M10 20h10"/></svg>ימין</button><button type="button" data-align="center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16M7 10h10M4 15h16M7 20h10"/></svg>אמצע</button><button type="button" data-align="left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16M4 10h10M4 15h16M4 20h10"/></svg>שמאל</button></div></div>
+    <details class="dhe-fold" data-el="foldText"><summary>קשת וריווח</summary><div class="dhe-arc" role="group" aria-label="קשת"><div class="dhe-seg"><button type="button" data-arc="">ישר</button><button type="button" data-arc="top" aria-label="קשת למעלה">קשת ⌒</button><button type="button" data-arc="bottom" aria-label="קשת למטה">קשת ⌣</button></div><span data-el="arcSet" hidden><span class="dhe-seg" role="group" aria-label="מיקום הכיתוב ביחס לקוטר"><button type="button" data-fit="out">בחוץ</button><button type="button" data-fit="in">בפנים</button></span><label>קוטר<input data-el="arcD" inputmode="decimal" autocomplete="off" aria-label="קוטר בסנטימטרים">ס"מ</label><small data-el="arcInfo" hidden></small></span></div>
     <div class="dhe-space"><label title="לחיצה כפולה מחזירה לרווח הרגיל">רווח אותיות<input type="range" data-el="spL" min="-8" max="60" step="1" value="0"></label><label data-el="spLineRow" title="לחיצה כפולה מחזירה לרווח הרגיל">רווח שורות<input type="range" data-el="spH" min="70" max="220" step="5" value="115"></label></div><div class="dhe-gaps" data-el="gapRow" role="group" aria-label="איזה רווח שורות לשנות" hidden></div></details>` : ''}
   </section>
   <section class="dhe-panel" data-el="panelImg" hidden>
@@ -1537,6 +1538,11 @@
       if (o && document.activeElement !== E.ang) E.ang.value = String(o.arc ? o.arc.deg || 0 : o.rot || 0);
       E.unstretch.hidden = !o || !stretched(o);
       const text = t && t.type === 'text' ? t : null;
+      // one line has nothing to line up with, and on an arc every line is in the middle
+      const rows = text && !text.arc && text.text.includes('\n');
+      E.alignRow.title = rows ? '' : text && text.arc ? 'בקשת כל השורות באמצע' : 'היישור הוא בין השורות, ולכן צריך לפחות שתי שורות';
+      for (const b of E.alignRow.querySelectorAll('button')) { b.disabled = !rows; b.setAttribute('aria-pressed', String(!!rows && (text.align || 'center') === b.dataset.align)); }
+      E.editTa.style.textAlign = rows ? text.align || 'center' : 'center';
       E.spL.value = text ? Math.round((text.ls || 0) * 100) : 0;
       E.spLineRow.hidden = !text || !text.text.includes('\n');
       // all the lines together, or the room between two of them
@@ -2292,6 +2298,13 @@
       if (Object.keys(out).length) o.gaps = out; else delete o.gaps;
     }
 
+    // text lined up to a side grows away from that side while it is typed
+    const lineUp = o => (studio && !o.arc && (o.align === 'right' || o.align === 'left') && o.text.trim() ? layoutFor(o).layoutW * stretchOf(o) : 0);
+    function keepSide(o, w0) {
+      const w1 = w0 && lineUp(o); if (!w1) return;
+      const d = turned((o.align === 'right' ? -1 : 1) * (w1 - w0) / 2, 0, rotOf(o)); o.cx += d.x; o.cy += d.y;
+    }
+
     let typingTimer = null;
     function applyLimits(v) {
       const lim = surf().limits;
@@ -2378,8 +2391,10 @@
       if (v !== t.value) { const pos = Math.min(t.selectionStart, v.length); t.value = v; t.setSelectionRange(pos, pos); }
       if (note) toast(note);
       keepGaps(o, v);
+      const w0 = lineUp(o);
       o.text = v;
       fitFontToScript(o);
+      keepSide(o, w0);
       const { shrunk } = placeObject(o, { select: true });
       if (shrunk) toast('הטקסט הוקטן כדי להיכנס לאזור החריטה');
       fitEditBox();
@@ -3063,6 +3078,10 @@
           const x = fo.left, y = fo.top;
           if (o.type === 'image') { const h = o.widthMm * o.aspect; o.aspect = plainAspect(o); o.widthMm = round2(Math.min(o.widthMm, h / o.aspect)); } else delete o.sx;
           delete o.prefW; putCentre(o, x, y); placeObject(o, { select: true }); syncPanel(false); afterChange(true);
+        });
+        for (const b of E.alignRow.querySelectorAll('button')) b.addEventListener('click', () => {
+          const o = arcText(); if (!o || (o.align || 'center') === b.dataset.align) return;
+          setSpace({ align: b.dataset.align }, true);
         });
         for (const [el, get, reset] of [[E.spL, v => ({ ls: v / 100 }), 0], [E.spH, (v, back) => lineSpace(v / 100, back), 115]]) {
           el.addEventListener('input', () => setSpace(get(+el.value), false));
